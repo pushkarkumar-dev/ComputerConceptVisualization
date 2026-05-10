@@ -1,0 +1,13 @@
+{
+  "name": "computer-concept-visualization",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "validate": "node scripts/validate.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
+}

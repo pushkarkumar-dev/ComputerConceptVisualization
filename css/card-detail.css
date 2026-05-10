@@ -1,0 +1,269 @@
+/* =====================================================
+   CARD DETAIL PAGE STYLES
+   ===================================================== */
+
+/* =====================================================
+   LOADING / ERROR STATES
+   ===================================================== */
+.detail-loading,
+.detail-error {
+  text-align: center;
+  padding: 80px 24px;
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+}
+
+/* =====================================================
+   HERO SECTION
+   ===================================================== */
+.detail-hero {
+  padding: 48px 32px 32px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.detail-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.detail-topic {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  padding: 2px 10px;
+  border-radius: 10px;
+}
+
+.detail-title {
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin: 0 0 12px;
+  color: var(--text-primary);
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* =====================================================
+   BODY (2-COLUMN LAYOUT)
+   ===================================================== */
+.detail-body {
+  display: flex;
+  gap: 32px;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 32px 48px;
+  align-items: flex-start;
+}
+
+.detail-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* =====================================================
+   SIDEBAR
+   ===================================================== */
+.detail-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 80px;
+}
+
+.sidebar-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sidebar-heading {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0;
+}
+
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* =====================================================
+   DETAIL SECTIONS
+   ===================================================== */
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section-heading {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* Gist section */
+.gist-section {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.gist-text {
+  font-size: 1rem;
+  color: var(--text-primary);
+  line-height: 1.8;
+  margin: 0;
+}
+
+/* Interview angle section */
+.angle-section {
+  background: rgba(88, 166, 255, 0.06);
+  border: 1px solid rgba(88, 166, 255, 0.2);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.angle-text {
+  color: var(--text-secondary);
+  line-height: 1.75;
+  margin: 0;
+  font-style: italic;
+}
+
+/* =====================================================
+   CONCEPT, QUESTION, GOTCHA LISTS
+   ===================================================== */
+.concept-list,
+.question-list,
+.gotcha-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.concept-list li,
+.gotcha-list li {
+  padding-left: 16px;
+  position: relative;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  font-size: 0.9375rem;
+}
+
+.concept-list li::before,
+.gotcha-list li::before {
+  content: "·";
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+}
+
+.question-list li {
+  padding: 10px 14px;
+  background: var(--bg-elevated);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  border-left: 3px solid var(--accent);
+}
+
+/* =====================================================
+   NO SUMMARY STATE
+   ===================================================== */
+.no-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  background: var(--bg-surface);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.takeaway-quote {
+  border-left: 3px solid var(--border);
+  padding-left: 16px;
+  color: var(--text-secondary);
+  font-style: italic;
+  margin: 0;
+}
+
+/* =====================================================
+   REVIEW STATE DISPLAY
+   ===================================================== */
+.review-state {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* =====================================================
+   NAV ACCENT LINK
+   ===================================================== */
+.nav-link.accent {
+  color: var(--accent);
+}
+
+.nav-link.accent:hover {
+  color: var(--accent-hover);
+}
+
+/* =====================================================
+   ROUND BADGES SIDEBAR
+   ===================================================== */
+.round-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* =====================================================
+   RESPONSIVE — mobile (max-width: 768px)
+   ===================================================== */
+@media (max-width: 768px) {
+  .detail-hero {
+    padding: 24px 20px 20px;
+  }
+
+  .detail-body {
+    flex-direction: column;
+    padding: 0 20px 40px;
+  }
+
+  .detail-sidebar {
+    width: auto;
+    position: static;
+  }
+}

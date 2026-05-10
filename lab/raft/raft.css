@@ -1,0 +1,544 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+/* =====================================================
+   CSS RESET
+   ===================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* =====================================================
+   CSS VARIABLES (matching main site exactly)
+   ===================================================== */
+:root {
+  --bg-primary: #0d1117;
+  --bg-surface: #161b22;
+  --bg-elevated: #21262d;
+  --border: #30363d;
+  --border-muted: #21262d;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #484f58;
+  --accent: #58a6ff;
+  --accent-hover: #79c0ff;
+  --confidence-shaky: #f85149;
+  --confidence-solid: #e3b341;
+  --confidence-can-teach: #3fb950;
+  --radius: 8px;
+  --radius-sm: 4px;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  /* Node colors */
+  --node-leader: #58a6ff;
+  --node-candidate: #e3b341;
+  --node-crashed: #f85149;
+  --node-follower-border: #30363d;
+  --node-follower-text: #8b949e;
+  --node-bg: #161b22;
+}
+
+/* =====================================================
+   BASE
+   ===================================================== */
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* =====================================================
+   NAV (matching main site)
+   ===================================================== */
+.lab-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  z-index: 100;
+}
+
+.lab-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.lab-nav-back {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.875rem;
+  transition: color 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lab-nav-back:hover {
+  color: var(--text-primary);
+}
+
+.lab-nav-sep {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.lab-nav-title {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.lab-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* =====================================================
+   MAIN LAYOUT
+   ===================================================== */
+.lab-main {
+  padding-top: 56px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* lab-body: cluster area (left) + sidebar (right) */
+.lab-body {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* =====================================================
+   CLUSTER AREA (left panel)
+   ===================================================== */
+.cluster-area {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  position: relative;
+}
+
+#cluster-svg {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: block;
+}
+
+/* =====================================================
+   LOG PANEL (below cluster SVG, full-width of left)
+   ===================================================== */
+.log-panel {
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  max-height: 200px;
+  overflow-y: auto;
+  flex-shrink: 0;
+  background: var(--bg-primary);
+}
+
+.log-panel-header {
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  min-height: 26px;
+}
+
+.log-node-label {
+  width: 80px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+}
+
+.log-node-label .state-tag {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  padding: 1px 4px;
+  border-radius: 3px;
+  margin-left: 3px;
+}
+
+.log-node-label .state-tag.leader {
+  background: rgba(88, 166, 255, 0.15);
+  color: var(--node-leader);
+}
+
+.log-node-label .state-tag.crashed {
+  background: rgba(248, 81, 73, 0.15);
+  color: var(--node-crashed);
+}
+
+.log-entries-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  min-width: 0;
+}
+
+.log-entry {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  position: relative;
+}
+
+/* Committed entry — solid background */
+.log-entry.committed {
+  opacity: 1;
+}
+
+/* Uncommitted entry — dashed border, lighter */
+.log-entry.uncommitted {
+  background: transparent !important;
+  opacity: 0.65;
+  border-style: dashed !important;
+}
+
+/* Term-based colors */
+.log-entry.term-0 {
+  background: rgba(88, 166, 255, 0.25);
+  border-color: rgba(88, 166, 255, 0.5);
+  color: #a5c8ff;
+}
+.log-entry.term-1 {
+  background: rgba(227, 179, 65, 0.25);
+  border-color: rgba(227, 179, 65, 0.5);
+  color: #f0d080;
+}
+.log-entry.term-2 {
+  background: rgba(63, 185, 80, 0.25);
+  border-color: rgba(63, 185, 80, 0.5);
+  color: #70d080;
+}
+.log-entry.term-3 {
+  background: rgba(188, 140, 255, 0.25);
+  border-color: rgba(188, 140, 255, 0.5);
+  color: #c8a8ff;
+}
+.log-entry.term-4 {
+  background: rgba(255, 127, 80, 0.25);
+  border-color: rgba(255, 127, 80, 0.5);
+  color: #ffa080;
+}
+
+.log-entry .entry-idx {
+  font-size: 0.6rem;
+  opacity: 0.7;
+  margin-right: 3px;
+}
+
+.log-commit-marker {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-left: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* =====================================================
+   SIDEBAR (right panel)
+   ===================================================== */
+.sidebar {
+  padding: 20px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.75;
+  background: var(--bg-surface);
+}
+
+.sidebar h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 18px 0 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-muted);
+}
+
+.sidebar h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.sidebar strong {
+  color: var(--text-primary);
+}
+
+.sidebar code {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  background: var(--bg-elevated);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+.sidebar p {
+  margin-bottom: 8px;
+}
+
+.sidebar p:last-child {
+  margin-bottom: 0;
+}
+
+/* =====================================================
+   STATUS BAR
+   ===================================================== */
+.status-bar {
+  padding: 5px 20px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-muted);
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+}
+
+/* =====================================================
+   CONTROLS BAR
+   ===================================================== */
+.controls-bar {
+  padding: 10px 20px;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ctrl-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.ctrl-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ctrl-btn.primary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ctrl-btn.primary:hover {
+  background: rgba(88, 166, 255, 0.1);
+}
+
+.ctrl-btn.danger:hover {
+  border-color: var(--confidence-shaky);
+  color: var(--confidence-shaky);
+}
+
+.ctrl-btn.warning:hover {
+  border-color: var(--confidence-solid);
+  color: var(--confidence-solid);
+}
+
+.ctrl-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Speed control */
+.speed-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.speed-control label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.speed-control input[type="range"] {
+  accent-color: var(--accent);
+  width: 80px;
+  cursor: pointer;
+}
+
+/* Node crash selector */
+.ctrl-select {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-family: var(--font);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.ctrl-select:focus {
+  border-color: var(--accent);
+}
+
+.ctrl-select option {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+/* =====================================================
+   SVG ELEMENTS (additional CSS-side styling)
+   ===================================================== */
+.node-group {
+  cursor: default;
+}
+
+/* Split badge */
+.split-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--confidence-shaky);
+  text-anchor: middle;
+}
+
+/* =====================================================
+   SCROLLBAR STYLING
+   ===================================================== */
+.log-panel::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar,
+.log-entries-wrap::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.log-panel::-webkit-scrollbar-track,
+.sidebar::-webkit-scrollbar-track,
+.log-entries-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.log-panel::-webkit-scrollbar-thumb,
+.sidebar::-webkit-scrollbar-thumb,
+.log-entries-wrap::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
+}
+
+/* =====================================================
+   RESPONSIVE — mobile (<768px)
+   ===================================================== */
+@media (max-width: 768px) {
+  html, body {
+    height: auto;
+    overflow: auto;
+  }
+
+  .lab-main {
+    height: auto;
+    overflow: visible;
+  }
+
+  .lab-body {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .cluster-area {
+    overflow: visible;
+    min-height: 320px;
+  }
+
+  #cluster-svg {
+    min-height: 300px;
+  }
+
+  .sidebar {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .log-panel {
+    max-height: 240px;
+  }
+
+  .controls-bar {
+    padding: 10px 14px;
+  }
+
+  .ctrl-btn {
+    padding: 5px 10px;
+    font-size: 0.75rem;
+  }
+
+  .speed-control {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .lab-nav-title {
+    font-size: 0.8rem;
+  }
+}

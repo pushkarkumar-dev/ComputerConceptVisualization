@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ConcepViz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/card.css">
+  <link rel="stylesheet" href="css/card-detail.css">
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">ConcepViz</a>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link">← Cards</a>
+      <a href="#" class="nav-link accent" id="lab-link" style="display:none">⚡ Open interactive</a>
+    </div>
+  </nav>
+
+  <div class="site-main">
+    <div id="loading" class="detail-loading">Loading...</div>
+    <div id="error" class="detail-error" style="display:none">Card not found.</div>
+    <div id="content" style="display:none"></div>
+  </div>
+
+  <footer>
+    <span>← <a href="https://pushkarkumar-dev.github.io/" class="text-accent">portfolio</a></span>
+  </footer>
+
+  <script type="module">
+
+    /* -------------------------------------------------------
+       HELPERS
+    ------------------------------------------------------- */
+    function escapeHTML(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHTML(str);
+    }
+
+    function difficultyStars(difficulty) {
+      const n = Math.max(1, Math.min(5, difficulty || 1));
+      return '★'.repeat(n) + '☆'.repeat(5 - n);
+    }
+
+    function formatDate(isoDate) {
+      if (!isoDate) return '';
+      const [year, month, day] = isoDate.split('-').map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC'
+      }).format(date);
+    }
+
+/* -------------------------------------------------------
+       TOPIC LABEL MAP (loaded from topics.json)
+    ------------------------------------------------------- */
+    let topicLabelMap = {};
+
+    /* -------------------------------------------------------
+       MAIN
+    ------------------------------------------------------- */
+    async function main() {
+      const params = new URLSearchParams(location.search);
+      const cardId = params.get('id');
+
+      const loadingEl = document.getElementById('loading');
+      const errorEl   = document.getElementById('error');
+      const contentEl = document.getElementById('content');
+      const labLinkEl = document.getElementById('lab-link');
+
+      if (!cardId) {
+        loadingEl.style.display = 'none';
+        errorEl.style.display = '';
+        errorEl.textContent = 'No card id specified.';
+        return;
+      }
+
+      let cards, summaries, topics;
+      try {
+        [cards, summaries, topics] = await Promise.all([
+          fetch('data/cards.json').then(r => r.json()),
+          fetch('data/summaries.json').then(r => r.json()).catch(() => ({})),
+          fetch('data/topics.json').then(r => r.json()).catch(() => [])
+        ]);
+      } catch (err) {
+        loadingEl.style.display = 'none';
+        errorEl.style.display = '';
+        errorEl.textContent = 'Failed to load data.';
+        return;
+      }
+
+      // Build topic label map
+      for (const t of (topics || [])) {
+        topicLabelMap[t.id] = t.label;
+      }
+
+      const card = cards.find(c => c.id === cardId);
+      if (!card) {
+        loadingEl.style.display = 'none';
+        errorEl.style.display = '';
+        return;
+      }
+
+      const summary = (summaries && summaries[cardId]) ? summaries[cardId] : null;
+      const topicLabel = topicLabelMap[card.topic] || card.topic;
+
+      // Update page title
+      document.title = `${card.title} — ConcepViz`;
+
+      // Wire lab link
+      if (card.internal_lab) {
+        labLinkEl.href = escapeAttr(card.internal_lab);
+        labLinkEl.style.display = '';
+      }
+
+      /* -------------------------------------------------------
+         BUILD MAIN CONTENT HTML
+      ------------------------------------------------------- */
+      const tagsHTML = (card.tags || [])
+        .map(t => `<span class="tag">${escapeHTML(t)}</span>`)
+        .join('');
+
+      const sourcesHTML = (card.sources || []).map(s => `
+        <a href="${escapeAttr(s.url)}" class="source-link" target="_blank" rel="noopener">
+          ${escapeHTML(s.label)}
+          <span class="source-kind-badge">${escapeHTML(s.kind)}</span>
+        </a>`).join('');
+
+      const roundsHTML = (card.rounds || [])
+        .map(r => `<span class="round-badge">${escapeHTML(r)}</span>`)
+        .join('');
+
+      // Summary sections or fallback
+      let mainSectionsHTML;
+      if (summary) {
+        const conceptsHTML = (summary.key_concepts || [])
+          .map(c => `<li>${escapeHTML(c)}</li>`)
+          .join('');
+
+        const questionsHTML = (summary.common_questions || [])
+          .map(q => `<li>"${escapeHTML(q)}"</li>`)
+          .join('');
+
+        const gotchasHTML = (summary.gotchas || [])
+          .map(g => `<li>${escapeHTML(g)}</li>`)
+          .join('');
+
+        mainSectionsHTML = `
+          <section class="detail-section gist-section">
+            <h2 class="section-heading">The Gist</h2>
+            <p class="gist-text">${escapeHTML(summary.gist)}</p>
+          </section>
+
+          <section class="detail-section">
+            <h2 class="section-heading">Key Concepts</h2>
+            <ul class="concept-list">${conceptsHTML}</ul>
+          </section>
+
+          <section class="detail-section angle-section">
+            <h2 class="section-heading">Interview Angle</h2>
+            <p class="angle-text">${escapeHTML(summary.interview_angle)}</p>
+          </section>
+
+          <section class="detail-section">
+            <h2 class="section-heading">Common Questions</h2>
+            <ul class="question-list">${questionsHTML}</ul>
+          </section>
+
+          <section class="detail-section">
+            <h2 class="section-heading">Gotchas &amp; Nuances</h2>
+            <ul class="gotcha-list">${gotchasHTML}</ul>
+          </section>`;
+      } else {
+        mainSectionsHTML = `
+          <div class="no-summary">
+            <p>Detailed summary coming soon.</p>
+            <p class="text-muted">In the meantime, the takeaway below captures the key insight:</p>
+            <blockquote class="takeaway-quote">${escapeHTML(card.takeaway)}</blockquote>
+          </div>`;
+      }
+
+      contentEl.innerHTML = `
+        <div class="detail-hero">
+          <div class="detail-hero-top">
+            <span class="type-badge" data-type="${escapeAttr(card.type)}">${escapeHTML(card.type)}</span>
+            <span class="detail-topic">${escapeHTML(topicLabel)}</span>
+            <span class="difficulty-badge" title="Difficulty ${escapeAttr(String(card.difficulty))}/5">${difficultyStars(card.difficulty)}</span>
+          </div>
+          <h1 class="detail-title">${escapeHTML(card.title)}</h1>
+          <div class="detail-tags">${tagsHTML}</div>
+        </div>
+
+        <div class="detail-body">
+          <div class="detail-main">
+            ${mainSectionsHTML}
+          </div>
+
+          <aside class="detail-sidebar">
+
+            <div class="sidebar-card">
+              <h3 class="sidebar-heading">Resources</h3>
+              <div class="source-list">${sourcesHTML}</div>
+            </div>
+
+${card.rounds && card.rounds.length > 0 ? `
+            <div class="sidebar-card">
+              <h3 class="sidebar-heading">Rounds</h3>
+              <div class="round-badges">${roundsHTML}</div>
+            </div>` : ''}
+
+          </aside>
+        </div>`;
+
+      // Show content
+      loadingEl.style.display = 'none';
+      contentEl.style.display = '';
+
+    }
+
+    main().catch(err => {
+      console.error(err);
+      document.getElementById('loading').style.display = 'none';
+      const errorEl = document.getElementById('error');
+      errorEl.style.display = '';
+      errorEl.textContent = 'An error occurred loading this card.';
+    });
+  </script>
+</body>
+</html>

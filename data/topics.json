@@ -1,0 +1,12 @@
+[
+  { "id": "consensus",    "label": "Consensus & Coordination",  "description": "RAFT, Paxos, leader election, distributed locks" },
+  { "id": "replication",  "label": "Replication & Consistency", "description": "Linearizable/causal/eventual, CRDTs, vector clocks" },
+  { "id": "storage",      "label": "Storage Engines",           "description": "LSM, B-tree, WAL, write amplification, compaction" },
+  { "id": "networking",   "label": "Networking",                "description": "TCP/QUIC/HTTP3, congestion, head-of-line blocking" },
+  { "id": "caching",      "label": "Caching & Coherence",       "description": "MESI, invalidation patterns, stampede, CDN" },
+  { "id": "concurrency",  "label": "Concurrency",               "description": "Memory ordering, lock-free, happens-before" },
+  { "id": "capacity",     "label": "Capacity & Performance",    "description": "Amdahl, Little's Law, USL, queueing theory" },
+  { "id": "reliability",  "label": "Reliability Patterns",      "description": "Retries, jitter, circuit breakers, hedging, load shedding" },
+  { "id": "data-systems", "label": "Data Systems",              "description": "DDIA chapters, streaming vs batch, CDC" },
+  { "id": "ml-systems",   "label": "ML Systems",                "description": "Training infra, serving, RAG, embeddings, vector search" }
+]

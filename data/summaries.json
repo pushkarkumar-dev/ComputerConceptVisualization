@@ -1,0 +1,1317 @@
+{
+  "raft-consensus": {
+    "gist": "RAFT is a consensus algorithm that keeps a cluster of servers agreeing on a shared log of operations. One node is always the leader — it receives writes, replicates them to followers, and commits once a majority acknowledges. If the leader dies, remaining nodes hold an election and pick a new one.",
+    "key_concepts": [
+      "Leader election: nodes use randomized timeouts — the first to time out becomes a candidate and wins if a majority vote for it. At most one leader per term because voters only vote once per term.",
+      "Log replication: the leader appends entries locally then sends AppendEntries RPCs to followers. An entry is committed only after a majority acknowledges it — not when the leader writes it.",
+      "Term: a monotonically increasing logical clock. Any node that sees a higher term immediately reverts to follower. This is how stale leaders are safely neutralized.",
+      "Log matching invariant: if two logs share an entry at the same index and term, all prior entries are identical. AppendEntries' consistency check enforces this inductively.",
+      "Election restriction: a candidate cannot win unless its log is at least as up-to-date as a majority of voters — ensuring no committed entry is ever lost after a leader change.",
+      "Heartbeats: the leader sends periodic AppendEntries with no entries to reset follower election timers and assert liveness."
+    ],
+    "interview_angle": "Interviewers want to know if you understand why consensus is hard and what 'committed' actually means. The key signal is whether you know that an entry is not committed when the leader writes it — it is committed only after a majority acknowledges it.",
+    "common_questions": [
+      "How does RAFT ensure at most one leader is elected per term?",
+      "What happens if the leader crashes right after committing an entry — can that entry be lost?",
+      "How does RAFT behave during a network partition?"
+    ],
+    "gotchas": [
+      "Append does not equal commit. The leader appends an entry to its own log immediately, but the entry is only committed (and safe to apply to state machines) once a majority has acknowledged it. Confusing these two is the most common mistake.",
+      "RAFT guarantees safety (no conflicting commits) but not liveness — if fewer than a majority of nodes are alive, the cluster halts rather than risk inconsistency. This is a deliberate design choice, not a bug."
+    ]
+  },
+  "paxos-made-simple": {
+    "gist": "Paxos is a consensus algorithm that guarantees only one value is ever chosen across a distributed cluster, even in the presence of failures. It operates in two phases: Prepare/Promise establishes a ballot number and learns any previously chosen value, then Accept/Accepted commits a value if no competing proposal exists. Multi-Paxos optimizes repeated consensus by electing a stable leader that skips Phase 1.",
+    "key_concepts": [
+      "Single-decree Paxos: decides on exactly one value. A proposer picks a ballot number n, asks acceptors to promise not to accept lower ballots, then proposes the value with the highest previously accepted ballot (or its own value if none).",
+      "Prepare/Promise phase: the proposer broadcasts Prepare(n). Acceptors promise to ignore requests with lower ballot numbers and return any value they previously accepted.",
+      "Accept/Accepted phase: the proposer sends Accept(n, v) where v is either the value from the highest-ballot promise or the proposer's own value. Acceptors accept unless they have promised a higher ballot.",
+      "Quorum: any two majorities overlap by at least one node — this intersection is what makes safety possible. A chosen value is held by at least one member of every future quorum.",
+      "Multi-Paxos: a stable leader skips Phase 1 for consecutive log slots, reducing latency from 2 RTTs to 1 RTT per slot. Leader election itself requires a round of Paxos.",
+      "Liveness caveat: two competing proposers can repeatedly pre-empt each other (dueling proposers), making no progress. Randomized backoff or a leader lease prevents this."
+    ],
+    "interview_angle": "Interviewers rarely expect you to code Paxos but do expect you to understand why it is notoriously hard to implement correctly. The chasm between the algorithm on paper and a production system (handling disk corruption, membership changes, leader leases) is the key insight — Paxos Made Live by Google catalogs exactly this.",
+    "common_questions": [
+      "What does Paxos guarantee that a simple database write does not?",
+      "How does Multi-Paxos reduce the two-round-trip cost of basic Paxos?",
+      "Why is Paxos considered harder to implement than RAFT?"
+    ],
+    "gotchas": [
+      "Paxos only specifies the safety property (at most one value chosen). Liveness — actually making progress — requires additional mechanisms like leader leases and careful timeout tuning that the original paper leaves unspecified.",
+      "A value being 'accepted' by a majority does not mean it is visible to clients yet; it means it has been chosen. The application layer still needs to learn and apply it, which requires another round or a separate read protocol."
+    ]
+  },
+  "crdt": {
+    "gist": "CRDTs (Conflict-Free Replicated Data Types) are data structures designed to be replicated across nodes with concurrent updates and automatically merge without coordination. They guarantee eventual consistency by ensuring all merge operations are commutative, associative, and idempotent — so regardless of the order updates arrive, all replicas converge to the same state.",
+    "key_concepts": [
+      "State-based CRDT (CvRDT): each node sends its full state to peers; the merge function takes the least-upper-bound of two states. Simple but bandwidth-heavy — sending the full state on every sync.",
+      "Operation-based CRDT (CmRDT): nodes broadcast only the operation (e.g., 'increment counter by 1'). Cheaper on the wire but requires the transport to guarantee exactly-once, causal delivery.",
+      "G-Counter: a grow-only counter where each node owns one slot in a vector; the value is the sum of all slots. Merge takes the element-wise max — always correct because increments only go up.",
+      "LWW-Register (Last Write Wins): each update carries a timestamp; merge keeps the value with the highest timestamp. Simple but lossy — concurrent writes discard one silently.",
+      "OR-Set (Observed-Remove Set): add and remove are tagged with unique IDs so removes only apply to the specific add they observed, preventing the add-wins vs remove-wins ambiguity of simpler set CRDTs.",
+      "Real-world use: Riak (distributed KV), Redis CRDT types, Automerge and Y.js for collaborative document editing (Google Docs-style)."
+    ],
+    "interview_angle": "The interviewer is testing whether you understand why coordination-free replication is hard and what you give up to get it. The key answer is that CRDTs constrain your data model — not every data structure or operation can be made conflict-free — so they are a tool for specific problems, not a universal consistency solution.",
+    "common_questions": [
+      "How would you implement a distributed counter that multiple nodes can increment without coordination?",
+      "What is the difference between state-based and operation-based CRDTs?",
+      "Why can't you use a CRDT for a bank account balance?"
+    ],
+    "gotchas": [
+      "CRDTs do not eliminate conflicts — they eliminate the need to resolve conflicts by making the data structure semantics conflict-free by construction. This means the merge result can still be semantically wrong from a user perspective (e.g., a deleted item reappearing after network partition).",
+      "Operation-based CRDTs require causal delivery guarantees from the underlying transport. If an 'undo' operation arrives before the operation it undoes, the CRDT breaks. This transport requirement is often glossed over and is a real implementation burden."
+    ]
+  },
+  "vector-clocks": {
+    "gist": "Vector clocks are a mechanism for tracking causality in distributed systems — determining whether one event happened before another, or whether two events are concurrent. Each node maintains a vector of counters, one per node in the system, and increments its own slot on each event. By comparing vectors, you can detect causal relationships without a global clock.",
+    "key_concepts": [
+      "Lamport timestamp: a single integer clock. Every node increments on each local event and sets its clock to max(local, received) + 1 on message receipt. Gives a total order consistent with causality but cannot detect concurrency.",
+      "Happens-before (→): event A happens-before B if A caused B — same thread, or A sent a message B received. If neither A→B nor B→A, they are concurrent.",
+      "Vector clock comparison: VC(A) < VC(B) iff every element of VC(A) is ≤ every element of VC(B) and at least one is strictly less. If neither VC(A) ≤ VC(B) nor VC(B) ≤ VC(A), the events are concurrent.",
+      "Version vectors: a variant used in storage systems (Dynamo, Riak) to track replica divergence. Each replica's write increments its own slot; conflicting versions are presented to the client or resolved by a CRDT.",
+      "Dotted version vectors: an extension that distinguishes 'never written' from 'written and deleted', solving the issue where version vectors cannot represent absence."
+    ],
+    "interview_angle": "The interviewer wants to know if you understand the fundamental impossibility of global time in distributed systems and how causality tracking substitutes for it. The key insight is that Lamport timestamps give ordering but not concurrency detection — vector clocks give both.",
+    "common_questions": [
+      "What is the difference between a Lamport timestamp and a vector clock?",
+      "How does DynamoDB or Riak use version vectors to handle conflicting writes?",
+      "Two events have vector clocks [2,1,0] and [1,2,0] — are they concurrent?"
+    ],
+    "gotchas": [
+      "Lamport timestamps do NOT imply causality in reverse. L(A) < L(B) does not mean A happened-before B — it only means A did not happen after B. Vector clocks are needed for bidirectional causal inference.",
+      "Vector clocks scale with the number of nodes. In large clusters, they become impractical — this is why Dynamo uses version vectors per replica (a small fixed set) rather than per-request vector clocks."
+    ]
+  },
+  "linearizability-vs-serializability": {
+    "gist": "Linearizability and serializability are two different consistency guarantees that are often confused. Linearizability is about single operations on single objects appearing to execute instantaneously at some point in real time. Serializability is about multi-operation transactions appearing to execute in some serial order. A system can have either, both, or neither.",
+    "key_concepts": [
+      "Linearizability: a single-operation, real-time guarantee. Once a write completes, all subsequent reads (by any client) must see that write or a later one. Makes a distributed system behave like a single-copy system.",
+      "Serializability: a transaction-level guarantee. The result of executing concurrent transactions is equivalent to some serial execution. Does not require real-time ordering — the 'serial order' can differ from wall-clock order.",
+      "Strict serializability: both linearizability and serializability together. This is what most people intuitively expect from a database. PostgreSQL's SERIALIZABLE level achieves this.",
+      "Snapshot isolation: often marketed as 'Repeatable Read'. Serializable but NOT linearizable — a transaction can read a snapshot from before another committed transaction, causing write skew anomalies.",
+      "The orthogonality: you can have linearizability without serializability (a linearizable key-value store with no multi-key transactions) and serializability without linearizability (a serializable DB that allows stale reads)."
+    ],
+    "interview_angle": "This is a senior-level litmus test. Most engineers conflate the two. The strong signal is understanding that they are orthogonal guarantees at different levels of abstraction — one is about operations, the other about transactions — and that most production databases provide neither in the strict sense.",
+    "common_questions": [
+      "What is the difference between linearizability and serializability?",
+      "Is snapshot isolation linearizable? Is it serializable?",
+      "What anomaly does snapshot isolation fail to prevent that true serializability prevents?"
+    ],
+    "gotchas": [
+      "Snapshot isolation is NOT serializable despite what many databases' marketing claims. The write skew anomaly — where two transactions read overlapping data and write disjoint data, each invalidating the other's assumption — is allowed under snapshot isolation but not under true serializability.",
+      "Linearizability is expensive: achieving it requires coordination on every read, not just every write. Systems like Spanner achieve it using TrueTime (GPS + atomic clocks) to bound clock uncertainty, which is why it requires specialized hardware."
+    ]
+  },
+  "leader-follower-model": {
+    "gist": "In leader-follower (primary-replica) replication, all writes go to a single designated leader that replicates changes to one or more followers. Reads can optionally be served from followers to scale read throughput, but at the cost of replication lag — followers may be slightly behind the leader. This is the most common replication model in production databases (PostgreSQL, MySQL, MongoDB).",
+    "key_concepts": [
+      "Replication lag: the delay between a write being committed on the leader and becoming visible on a follower. Under load, lag can grow from milliseconds to seconds or even minutes.",
+      "Read scaling: routing reads to followers multiplies read throughput proportionally to the number of followers, but clients may see stale data. The application must decide which queries tolerate staleness.",
+      "Failover: when the leader fails, one follower must be promoted. Automatic failover risks split-brain (two nodes both believing they are leader). Manual failover is safer but slower.",
+      "Replication methods: statement-based (replay SQL — non-deterministic functions break it), WAL shipping (ship raw log bytes — tightly coupled to storage format), and row-based (log actual row changes — the most robust and common).",
+      "Semi-synchronous replication: a compromise where the leader waits for at least one follower to acknowledge before confirming the write, giving durability without requiring all followers to be available."
+    ],
+    "interview_angle": "The interviewer wants to see if you can articulate the specific consistency tradeoffs of reading from followers and know the failure modes of automatic failover. Saying 'use a replica for reads' without mentioning replication lag and read-your-writes is a weak answer.",
+    "common_questions": [
+      "How would you ensure a user always sees their own writes in a leader-follower setup?",
+      "What happens to in-flight writes if the leader crashes before replication completes?",
+      "How do you handle failover without risking split-brain?"
+    ],
+    "gotchas": [
+      "Replication lag is not constant — it can spike under write bursts, large transactions, or follower resource contention. A system that 'works fine' with 10ms lag can silently serve 10-second-old data during a peak.",
+      "Automatic failover that promotes a follower can cause data loss if the follower was behind the leader at the time of crash. Some systems address this by only promoting followers that are fully caught up, at the cost of longer failover time."
+    ]
+  },
+  "distributed-locks": {
+    "gist": "Distributed locks coordinate exclusive access to a shared resource across multiple processes or machines. Unlike local mutexes, distributed locks can silently expire due to clock skew, network delays, or GC pauses — leaving the holder believing it owns a lock it no longer holds. Correctness requires fencing tokens, not just TTLs.",
+    "key_concepts": [
+      "Lock expiry and TTL: distributed locks use a TTL so a crashed holder doesn't block everyone forever. But a process that pauses (GC, paging) can resume after its TTL has expired while still believing it holds the lock.",
+      "Fencing token: a monotonically increasing number issued with each lock grant. The resource server rejects requests carrying a token lower than the highest it has seen, making stale lock holders harmless.",
+      "RedLock (Redis): a multi-node locking algorithm using 2N+1 Redis instances — acquire on majority, release all. Kleppmann argues it is unsafe without fencing tokens and relies on timing assumptions that are not guaranteed.",
+      "Zookeeper / etcd locks: built on linearizable operations, eliminating the timing assumptions of Redis-based locks. More reliable for correctness-critical locks.",
+      "Lock purpose matters: if the lock is for performance (prevent duplicate work), losing it occasionally is acceptable. If it is for correctness (prevent data corruption), you need fencing tokens — no exceptions."
+    ],
+    "interview_angle": "The interviewer is testing whether you understand that distributed locks are fundamentally different from local locks due to partial failure and timing. The key signal is mentioning fencing tokens — knowing that TTL alone does not guarantee safety is the depth marker.",
+    "common_questions": [
+      "How would you implement a distributed lock using Redis? What are its failure modes?",
+      "What is a fencing token and why is it necessary?",
+      "When should you use a distributed lock vs. a CRDT or optimistic concurrency?"
+    ],
+    "gotchas": [
+      "A process that pauses for longer than the lock TTL — due to a full GC, OS scheduling jitter, or a debugger — will resume believing it holds a lock that has already been granted to another process. No TTL-based scheme can prevent this without fencing.",
+      "RedLock's safety depends on nodes having loosely synchronized clocks. In practice, NTP can jump clocks backward or forward by enough to violate RedLock's timing assumptions — this is not a theoretical concern."
+    ]
+  },
+  "two-phase-commit": {
+    "gist": "Two-Phase Commit (2PC) is a protocol that coordinates an atomic commit across multiple database nodes or services — either all commit or all abort, with no partial results. A coordinator sends Prepare to all participants, collects votes, then sends Commit or Abort. The fatal weakness: if the coordinator crashes after participants vote Yes but before it sends Commit, participants block indefinitely holding locks.",
+    "key_concepts": [
+      "Phase 1 — Prepare: coordinator asks all participants 'can you commit?' Each participant durably writes its state and votes Yes or No. A Yes vote is a promise to commit if instructed.",
+      "Phase 2 — Commit/Abort: if all vote Yes, coordinator writes Commit to its log and broadcasts Commit. Any No vote causes an Abort broadcast. Participants apply and release locks.",
+      "Coordinator single point of failure: if the coordinator crashes after receiving Yes votes but before sending Commit, participants are in a blocking state — they have voted Yes and cannot unilaterally abort or commit without knowing the global decision.",
+      "Three-phase commit (3PC): adds a pre-commit phase to allow participants to infer the commit decision even if the coordinator fails. Reduces blocking but not under network partitions — asynchronous networks cannot achieve non-blocking atomic commit.",
+      "Heuristic outcomes: in practice, coordinators often support 'heuristic commit' or 'heuristic abort' to unblock participants after a timeout — at the cost of potentially violating atomicity (a deliberate last resort).",
+      "XA transactions: the standard interface for 2PC across heterogeneous systems (databases, message queues). Used by Java EE app servers; notorious for performance overhead and operational fragility."
+    ],
+    "interview_angle": "The interviewer wants to know if you understand why distributed transactions are hard and what the realistic alternatives are. Strong candidates mention the coordinator failure problem, explain why 3PC doesn't fully solve it under network partitions, and discuss practical alternatives like sagas with compensating transactions.",
+    "common_questions": [
+      "What happens if the 2PC coordinator crashes after participants vote Yes?",
+      "How do sagas differ from 2PC, and when would you choose one over the other?",
+      "Why is 2PC rarely used across microservice boundaries in modern systems?"
+    ],
+    "gotchas": [
+      "2PC is blocking by design — participants hold locks from Phase 1 until they receive the Phase 2 decision. If the coordinator is slow or crashed, every participant's locks stay held, potentially blocking other transactions for minutes.",
+      "Sagas (sequence of local transactions with compensating rollbacks) are not a drop-in replacement for 2PC. Sagas are only eventually consistent and don't provide isolation — an intermediate state is visible to other transactions during saga execution."
+    ]
+  },
+  "sync-async-replication": {
+    "gist": "Synchronous replication means the leader waits for at least one replica to confirm a write before acknowledging it to the client — zero data loss on failover but higher write latency. Asynchronous replication means the leader acknowledges immediately and replicates in the background — low latency but acknowledged writes can be lost if the leader crashes before they propagate.",
+    "key_concepts": [
+      "Synchronous replication guarantee: if the leader and the sync replica both fail simultaneously, a third node can take over with no data loss because the sync replica always has every committed write.",
+      "The synchronous availability problem: one slow or unavailable replica blocks all writes. In practice, most 'synchronous' configurations use semi-sync — sync to one replica, async to the rest — to bound the blast radius.",
+      "Asynchronous replication risk: a write acknowledged to the client may exist only on the leader. If the leader crashes before replication, the write is silently lost and a promoted replica will serve a view of the world that never included it.",
+      "Replication lag monitoring: async replication lag must be tracked as an operational metric. Lag growing under write load is a signal that replicas are under-provisioned.",
+      "Durability vs latency tradeoff: synchronous replication effectively adds the leader-to-replica network RTT to every write latency. For cross-region sync replication, this is tens of milliseconds per write."
+    ],
+    "interview_angle": "The interviewer wants to see that you can articulate the exact failure scenario for each mode and match the replication strategy to the application's durability and latency requirements. Saying 'synchronous is safer' without explaining the availability and latency costs is incomplete.",
+    "common_questions": [
+      "Your database leader crashes — which writes are lost under synchronous vs asynchronous replication?",
+      "How would you replicate a database across two data centers with a 30ms RTT between them?",
+      "What is semi-synchronous replication and when is it a good compromise?"
+    ],
+    "gotchas": [
+      "Synchronous replication does not mean zero latency impact — it adds the full leader-to-replica round trip to every write commit. For cross-datacenter replication, this makes synchronous mode impractical for write-heavy workloads.",
+      "Even with synchronous replication, there is a window of vulnerability: the leader might crash after sending the replication but before the replica's acknowledgement arrives. Whether this causes data loss depends on the exact crash timing and the replica's durability guarantees."
+    ]
+  },
+  "eventual-consistency": {
+    "gist": "Eventual consistency guarantees that if no new updates are made to a data item, all replicas will eventually converge to the same value. It says nothing about how long convergence takes or what values are visible in the meantime. It is not a single model but a spectrum — read-your-writes, monotonic reads, and causal consistency are progressively stronger sub-models that all fall below linearizability.",
+    "key_concepts": [
+      "Convergence guarantee: given a quiescent period (no new writes), all replicas will agree. In practice, writes are continuous, so 'quiescent' is theoretical — real systems have perpetual divergence windows.",
+      "Read-your-writes: after a client writes a value, its own subsequent reads always reflect that write. Other clients may still see the old value. A stronger guarantee than bare eventual consistency.",
+      "Monotonic reads: once a client reads a value at version V, it never sees an older version. Prevents the disorienting experience of seeing a post, refreshing, and seeing it disappear.",
+      "Causal consistency: writes that are causally related are seen in causal order by all clients. Independent writes may be seen in different orders on different nodes. Stronger than monotonic reads, weaker than linearizability.",
+      "Session guarantees: read-your-writes and monotonic reads are often implemented as 'session guarantees' — sticky routing of a user's requests to the same replica maintains these without full coordination."
+    ],
+    "interview_angle": "The key signal is knowing that 'eventual consistency' is not one thing. Interviewers specifically look for candidates who can name the anomalies that eventually consistent systems allow (stale reads, lost updates, causality violations) and explain when each is acceptable.",
+    "common_questions": [
+      "What anomalies can occur in an eventually consistent system that linearizability prevents?",
+      "How would you implement read-your-writes consistency on top of a leader-follower setup?",
+      "When is eventual consistency an acceptable tradeoff vs. when is it dangerous?"
+    ],
+    "gotchas": [
+      "Eventual consistency does not prevent concurrent writes from silently overwriting each other. Without a conflict resolution strategy (last-write-wins, CRDTs, vector clocks), the 'eventual' converged value may silently discard a user's update.",
+      "The time bound on 'eventual' is not specified. In a misconfigured or overloaded system, 'eventual' can mean hours. Systems that promise eventual consistency should be monitored for replication lag as an SLA metric."
+    ]
+  },
+  "read-your-writes": {
+    "gist": "Read-your-writes (RYW) consistency guarantees that after a client performs a write, all subsequent reads by that same client will reflect the write. Other clients are not guaranteed to see it. This is the minimum consistency guarantee that prevents users from experiencing the disorienting behavior of writing data and immediately not seeing it.",
+    "key_concepts": [
+      "The problem it solves: in a leader-follower setup with reads from replicas, a user posts a comment, gets redirected, and the next page load hits a lagging replica — the comment appears gone. RYW prevents this specific anomaly.",
+      "Implementation option 1 — read from leader: after a write, always route that user's reads to the leader. Simple but defeats the purpose of having replicas for read scaling.",
+      "Implementation option 2 — track write timestamp: the client remembers the replication position of its last write and only reads from replicas that have caught up to that position. More complex but preserves read scaling.",
+      "Implementation option 3 — sticky routing: route all requests from a session to the same replica. Works as long as that replica is not lagging and does not fail.",
+      "Cross-device challenge: RYW within a session is straightforward; across devices (phone writes, laptop reads) it requires a centralized write timestamp store or always routing to leader."
+    ],
+    "interview_angle": "Interviewers use RYW to probe whether you understand the practical friction between replica reads and user experience. The strong answer names the implementation options, explains their tradeoffs, and identifies the cross-device case as the hard problem.",
+    "common_questions": [
+      "A user submits a form and is redirected to a page that reads from a replica — how do you guarantee they see their own submission?",
+      "How does read-your-writes differ from linearizability?",
+      "How would you implement RYW across multiple devices for the same user?"
+    ],
+    "gotchas": [
+      "Read-your-writes only applies to the writing client. A user on device A writes; the user on device B has no guarantee. Many teams discover this gap after shipping when users report that their updates are 'missing' on another device.",
+      "Routing reads to the leader for RYW does not scale — if 100% of reads after writes go to the leader, you have effectively lost all read replica benefit for active users, which are usually your most latency-sensitive users."
+    ]
+  },
+  "cap-pacelc": {
+    "gist": "The CAP theorem states that a distributed system can guarantee at most two of: Consistency (every read sees the latest write), Availability (every request gets a non-error response), and Partition tolerance (the system works despite network splits). Since network partitions are unavoidable, the real choice is between C and A during a partition. PACELC extends this: even without a partition (the normal case), you must tradeoff Latency against Consistency.",
+    "key_concepts": [
+      "Partition tolerance is not optional: real networks drop packets and partition. A system that stops working under partitions is just unavailable — so P is not a choice, it is a reality to design around.",
+      "CA during a partition: choosing consistency means refusing to serve requests that cannot be guaranteed fresh (returning errors). Choosing availability means serving potentially stale data.",
+      "PACELC normal-case tradeoff: even when the network is healthy, replicating writes synchronously adds latency. The choice is whether to accept that latency for stronger consistency or accept some staleness for lower latency.",
+      "Practical examples: DynamoDB is PA/EL (available under partition, low latency normally — eventual consistency). Spanner is PC/EC (consistent under partition, consistent normally — pays with latency). Cassandra defaults PA/EL but tunable.",
+      "CAP's limitations: it only considers a binary consistent/available split. Real systems have a spectrum of consistency models, and CAP cannot reason about them."
+    ],
+    "interview_angle": "CAP is often misused in interviews as a label ('DynamoDB is AP'). The strong candidate knows CAP is about partition-time behavior, that PACELC is the more useful everyday framework, and that most modern systems are tunable rather than fixed on the spectrum.",
+    "common_questions": [
+      "Is Cassandra CP or AP? Is DynamoDB?",
+      "How does PACELC improve on CAP for reasoning about database design?",
+      "What does a 'CP system' actually do when it detects a partition?"
+    ],
+    "gotchas": [
+      "Calling a database 'CP' or 'AP' is an oversimplification — most tunable systems are neither purely CP nor AP. Cassandra with quorum reads/writes is effectively CP; with ONE consistency level it is AP. The label depends on configuration.",
+      "CAP's 'Consistency' is linearizability, not the C in ACID (which is application invariant consistency). Conflating them is extremely common and shows the interviewer you have not read the theorem carefully."
+    ]
+  },
+  "lsm-trees": {
+    "gist": "LSM (Log-Structured Merge) trees optimize for write throughput by batching writes in memory (memtable), flushing sorted immutable files (SSTables) to disk, and merging them in background compaction. Reads are slower because they must check multiple levels. Used by RocksDB, Cassandra, LevelDB, and most modern write-heavy databases.",
+    "key_concepts": [
+      "Memtable: an in-memory sorted data structure (typically a skip list or red-black tree). All writes go here first, making them fast (no disk I/O). Protected from crashes by a write-ahead log.",
+      "SSTable (Sorted String Table): immutable, sorted files flushed from the memtable. Because they are sorted, merging two SSTables is a linear-time merge-sort operation.",
+      "Compaction: background process that merges SSTables from one level into the next, discarding obsolete versions and deleted keys. This is where write amplification occurs.",
+      "Read path: check memtable first, then SSTables from newest to oldest (or level by level). A Bloom filter per SSTable lets the engine skip files that definitely lack the key.",
+      "Write amplification: data is written multiple times as it flows through compaction levels. A write amplification factor of 10-30x is typical — each byte of user data causes 10-30 bytes of actual disk writes.",
+      "Level compaction vs. tiered compaction: level compaction (RocksDB default) has lower read amplification but higher write amplification. Tiered/size-tiered compaction (Cassandra default) has lower write amplification but worse read amplification and space amplification."
+    ],
+    "interview_angle": "The interviewer wants to see if you understand the read/write/space amplification tradeoffs and can explain why LSM beats B-trees for write-heavy workloads. The signal is knowing that reads are more expensive in LSM trees and explaining how Bloom filters mitigate this.",
+    "common_questions": [
+      "Why are LSM trees better than B-trees for write-heavy workloads?",
+      "How does compaction work and what are its costs?",
+      "How do Bloom filters help LSM tree read performance?"
+    ],
+    "gotchas": [
+      "LSM trees make writes fast but reads potentially slow — a read for a non-existent key must check every level before returning not-found (without Bloom filters). This is the opposite tradeoff from B-trees, which have fast reads and slower writes.",
+      "Compaction is not free — it competes with foreground reads and writes for I/O bandwidth. A poorly tuned RocksDB instance can have compaction consuming 90% of I/O while foreground latency degrades. Compaction backlog is a key operational metric."
+    ]
+  },
+  "write-amplification": {
+    "gist": "Write amplification (WA) measures how many bytes are actually written to storage for each byte of logical data written by the application. A WA factor of 10 means every 1 KB of user data causes 10 KB of physical disk writes. This matters for both performance (I/O throughput consumed) and SSD longevity (flash cells have limited write cycles).",
+    "key_concepts": [
+      "Sources of write amplification: WAL writes, B-tree page rewrites (updating one key rewrites the whole page), LSM compaction (rewriting data through multiple levels), and filesystem journaling.",
+      "LSM compaction WA: in leveled compaction, data can be rewritten 10-30 times as it flows from L0 through L6. The WA depends on the level multiplier and compaction strategy.",
+      "B-tree WA: lower than LSM for random writes (1-3x typically) because in-place updates only rewrite the modified page and its WAL entry. But B-tree page splits can cascade.",
+      "SSD write amplification: SSDs themselves have internal WA from the Flash Translation Layer (FTL) performing garbage collection. Combined with database WA, total amplification can reach 100x.",
+      "RUM conjecture: you cannot simultaneously optimize Reads, Updates (writes), and Memory usage. Optimizing one always costs another — LSM optimizes writes at the cost of reads; B-trees optimize reads at the cost of writes.",
+      "Mitigation strategies: larger memtable (fewer flushes), tuned compaction (fewer levels or larger level multiplier), write batching (amortize WA over more data per flush)."
+    ],
+    "interview_angle": "This comes up in deep-dives on storage engine selection and SSD provisioning. The key signal is understanding that WA directly translates to I/O budget consumed and SSD wear, and being able to explain the RUM conjecture as the reason you cannot eliminate all three amplification types simultaneously.",
+    "common_questions": [
+      "Why does LSM compaction cause write amplification and how do you measure it?",
+      "How does write amplification affect SSD-based storage in production?",
+      "What is the RUM conjecture and how does it constrain storage engine design?"
+    ],
+    "gotchas": [
+      "Tuning compaction to reduce write amplification (e.g., larger L0 size, fewer compaction triggers) increases space amplification — old versions of keys live longer, consuming more disk. There is always a tradeoff dial, never a free optimization.",
+      "Write amplification compounds: a 3x database WA combined with a 3x SSD FTL WA means 9x total flash wear. Operators who only measure database-level WA underestimate actual device wear and hit unexpected SSD failures."
+    ]
+  },
+  "b-tree-fundamentals": {
+    "gist": "B-trees store sorted key-value data in balanced trees of fixed-size pages (typically 4-16 KB), keeping height logarithmic even for billions of rows. All production relational databases use B+ tree variants where only leaf pages hold values — internal pages hold only keys and child pointers — and leaf pages are linked together for efficient range scans.",
+    "key_concepts": [
+      "Page-oriented storage: B-trees read and write in page-sized units. Even a one-byte update rewrites the entire 8 KB page (plus WAL). This is the source of B-tree write amplification.",
+      "B+ tree vs B-tree: in a B+ tree, all values live in leaf pages; internal pages are pure routing keys. This enables leaf-level linked list for range scans and allows internal pages to hold more keys (higher fanout, lower height).",
+      "Fanout: the number of child pointers per internal page. With 4 KB pages and 8-byte keys, fanout is ~500. A 4-level tree holds 500^4 ≈ 62 billion keys — B-trees are extremely shallow in practice.",
+      "Page splits: when a page is full, it splits into two half-full pages and a new key is added to the parent. In the worst case this propagates to the root, increasing tree height by one.",
+      "Write-ahead log for B-trees: before modifying a page, the change is written to the WAL. On crash, the WAL is replayed to restore pages to a consistent state. This is why B-tree writes touch disk twice per write.",
+      "In-place updates: B-trees modify pages in place, which is great for read performance (no need to check multiple versions) but means concurrent readers and writers need careful locking (or MVCC)."
+    ],
+    "interview_angle": "The interviewer is checking if you understand why B-trees dominate OLTP databases and what they give up to LSM trees. The key comparisons are: B-trees have lower read amplification (great for reads), higher write amplification for write-heavy workloads, and in-place updates that require locking strategies.",
+    "common_questions": [
+      "Why are database indexes almost universally B-trees rather than hash tables?",
+      "How does a B+ tree support range scans efficiently?",
+      "Compare the read and write performance of B-trees vs LSM trees."
+    ],
+    "gotchas": [
+      "B-tree height is not 1 — but it is very low (3-5 levels for billions of rows). The common mental model of B-trees being 'like a binary tree' dramatically overestimates their height. High fanout makes them extremely flat.",
+      "B-trees need to hold both data and index in RAM for peak performance. When the working set exceeds RAM, random I/O for page reads becomes the bottleneck — this is when LSM trees' sequential I/O pattern can win even for reads."
+    ]
+  },
+  "wal": {
+    "gist": "A Write-Ahead Log (WAL) is a sequential append-only file that records every change before it is applied to the actual data files. If the system crashes, the WAL is replayed from the last checkpoint to recover a consistent state. WAL makes crash recovery cheap and sequential log writes fast, at the cost of writing data twice — once to the log, once to the data file.",
+    "key_concepts": [
+      "Durability guarantee: a write is considered durable once it is fsynced to the WAL, even before the data pages are updated. This is why databases can batch data page updates without risking data loss.",
+      "Checkpointing: periodically, the database writes dirty data pages to disk and records a checkpoint in the WAL. Recovery only needs to replay from the last checkpoint, keeping recovery time bounded.",
+      "Sequential write advantage: WAL writes are sequential appends — the fastest disk operation on both HDD and SSD. This lets databases absorb random write workloads by converting them to sequential WAL appends.",
+      "WAL as replication log: PostgreSQL streaming replication ships WAL segments to standbys. MySQL binlog, Kafka internal logs, and DynamoDB replication all use the same append-to-log pattern.",
+      "WAL in LSM trees: LSM trees also use a WAL (sometimes called a commit log) to protect the memtable. If the node crashes before a memtable flush, the WAL is replayed to reconstruct the memtable.",
+      "WAL compaction/archiving: WAL files grow forever unless trimmed. Once a segment is no longer needed for recovery or replication, it is archived or deleted. pg_wal filling up is a common production incident."
+    ],
+    "interview_angle": "WAL comes up when discussing durability, crash recovery, and replication. The strong signal is explaining that WAL is what makes crash recovery O(log size) rather than O(full data size), and that the same mechanism enables streaming replication with no additional infrastructure.",
+    "common_questions": [
+      "How does a database recover from a crash? What role does the WAL play?",
+      "Why is appending to a WAL faster than updating data pages in place?",
+      "How does PostgreSQL use the WAL to implement streaming replication?"
+    ],
+    "gotchas": [
+      "fsync is critical — writing to the WAL without fsyncing is not durable. A crash between the write and fsync loses the WAL entry. Databases that disable fsync for performance (group_commit without fsync) are trading durability for throughput.",
+      "WAL does not eliminate double writes — it adds to them. Each write goes to WAL first, then data pages later. The benefit is that WAL writes are sequential (fast) and data page writes can be batched and deferred."
+    ]
+  },
+  "acid": {
+    "gist": "ACID is a set of four properties that define what it means for a database transaction to be reliable: Atomicity (all-or-nothing), Consistency (invariants are maintained), Isolation (concurrent transactions don't interfere), and Durability (committed data survives crashes). In practice, C is the odd one out — it is an application-level guarantee, not a database mechanism.",
+    "key_concepts": [
+      "Atomicity: if any part of a transaction fails, all changes are rolled back. Implemented via the WAL — on crash, uncommitted changes are rolled back from the log. This is the A in ACID databases use to resist the 'partial write' problem.",
+      "Consistency: the database moves from one valid state to another valid state. This is actually an application responsibility — foreign key constraints and unique indexes enforce consistency, but the application defines what 'valid' means.",
+      "Isolation: concurrent transactions execute as if they were serial. Full isolation (serializability) is expensive; most databases default to weaker levels (Read Committed, Snapshot Isolation) that allow specific anomalies.",
+      "Durability: once a transaction is committed, it persists even if the machine crashes. Implemented by fsyncing the WAL before acknowledging the commit. Disabling fsync breaks durability for performance.",
+      "BASE (contrast): Basically Available, Soft state, Eventually consistent — the NoSQL counter-ideology to ACID. BASE relaxes all four properties to gain availability and throughput."
+    ],
+    "interview_angle": "The key signal is knowing that Consistency in ACID is a weak, application-defined property and that Isolation is where all the interesting implementation work lives. Interviewers specifically test whether you know the difference between the C in ACID and the C in CAP.",
+    "common_questions": [
+      "What does each letter in ACID actually guarantee?",
+      "What is the difference between the C in ACID and the C in CAP?",
+      "Why don't all databases implement full serializability by default?"
+    ],
+    "gotchas": [
+      "The C in ACID is not the database's job — it is the application's. The database enforces constraints you define (foreign keys, unique indexes), but whether a transaction leaves the data in a 'consistent' state is determined by your application logic.",
+      "Durability requires fsync to disk, not just OS buffer write. A committed transaction that has only been written to the OS page cache will be lost if the machine loses power before the OS flushes. Many cloud databases use replicated commit (writing to multiple nodes) instead of or in addition to local fsync."
+    ]
+  },
+  "mvcc": {
+    "gist": "Multi-Version Concurrency Control (MVCC) keeps multiple timestamped versions of each row so that readers get a consistent snapshot without blocking writers, and writers don't block readers. This is how PostgreSQL, MySQL InnoDB, and Oracle achieve high read concurrency without locking. The hidden cost is vacuum — old row versions accumulate until a background process cleans them up.",
+    "key_concepts": [
+      "Snapshot isolation via MVCC: each transaction reads the version of each row that was current at its start timestamp, ignoring newer committed versions and all uncommitted versions. Readers never block writers and vice versa.",
+      "Transaction IDs (xid): PostgreSQL assigns each transaction an increasing xid. Each row version is tagged with its creator's xid (xmin) and the xid of the transaction that deleted it (xmax). A row is visible if xmin is committed and xmax is not.",
+      "Write-write conflicts: MVCC prevents read-write conflicts but not write-write conflicts. Two transactions updating the same row must be serialized — the second waits for the first to commit or abort.",
+      "Vacuum: PostgreSQL's background vacuum process removes dead row versions (where xmax is committed). Neglected vacuuming causes table bloat — the table file grows even as logical row count stays constant — degrading sequential scan performance.",
+      "Transaction ID wraparound: PostgreSQL xids are 32-bit — after ~2 billion transactions, the xid wraps around. Aggressive vacuuming (autovacuum) is essential to prevent wraparound, which can cause the database to refuse all writes.",
+      "MVCC and write skew: snapshot isolation via MVCC allows write skew — two transactions read overlapping data and write disjoint data, each invalidating the other's read assumption. True serializability (SSI) adds conflict detection on top of MVCC."
+    ],
+    "interview_angle": "This is a deep-dive topic. The interviewer wants to see if you understand why readers don't block writers (they read from a snapshot), what vacuum does and why it matters operationally, and the write skew anomaly that MVCC alone cannot prevent.",
+    "common_questions": [
+      "Why don't reads block writes in PostgreSQL?",
+      "What is table bloat and what causes it?",
+      "What anomaly does MVCC snapshot isolation fail to prevent?"
+    ],
+    "gotchas": [
+      "MVCC creates dead tuples on every update — an UPDATE in PostgreSQL does not modify the row in place. It marks the old version dead (sets xmax) and inserts a new version (new xmin). Heavy update workloads without adequate autovacuum bloat tables rapidly.",
+      "Transaction ID wraparound is a real production emergency. PostgreSQL will enter a 'shutdown' mode and refuse writes if autovacuum cannot prevent wraparound. Monitoring 'age' of the database (distance from wraparound) is essential for any high-write PostgreSQL deployment."
+    ]
+  },
+  "bloom-filters": {
+    "gist": "A Bloom filter is a probabilistic data structure that answers set membership queries in O(1) time and constant space, with a tunable false positive rate but zero false negatives. 'Not present' is always correct; 'present' means 'probably present'. LSM-tree engines attach one per SSTable so reads can skip files that definitely do not contain a key, dramatically reducing unnecessary disk I/O.",
+    "key_concepts": [
+      "Structure: a bit array of m bits, initialized to 0. To insert an element, k independent hash functions each set one bit to 1. To query, check all k bit positions — if any is 0, the element is definitely absent.",
+      "False positive rate: approximately (1 - e^(-kn/m))^k where n is element count. With 10 bits per element and k=7 hash functions, the false positive rate is ~1%. More bits per element means lower false positive rate.",
+      "No false negatives: if a bit is 0, that element was never inserted. This one-sided error is exactly what LSM tree read optimization needs — you can safely skip an SSTable if the Bloom filter says the key is absent.",
+      "No deletion: standard Bloom filters cannot delete elements — setting a bit to 0 might remove another element that hashed to the same position. Counting Bloom filters support deletion at higher memory cost.",
+      "Memory cost: tiny. 10 bits per element for 1% FP rate, 20 bits per element for 0.1% FP rate. A Bloom filter for 100 million keys costs ~120 MB at 10 bits/element.",
+      "Real-world uses: LSM tree SSTable skipping (RocksDB, Cassandra), CDN cache existence checks, database query optimization (join elimination), Chrome's safe browsing (checking URL against malicious list)."
+    ],
+    "interview_angle": "Bloom filters are a favorite interview topic because they require understanding the probabilistic tradeoff and the asymmetric error property. The key signal is articulating why false negatives are impossible (by construction) and why false positives are acceptable for the SSTable skip use case.",
+    "common_questions": [
+      "Why does a Bloom filter have no false negatives?",
+      "How does RocksDB use Bloom filters to speed up reads?",
+      "What is the tradeoff between memory usage and false positive rate?"
+    ],
+    "gotchas": [
+      "Bloom filters cannot tell you which element caused a false positive, and they cannot be used to enumerate elements or check how many elements are in the set. They answer exactly one question: 'has this element been inserted?'",
+      "Bloom filter size must be chosen at construction time — you cannot resize a standard Bloom filter without rebuilding it. Scalable Bloom filters solve this by chaining filters, at the cost of slightly worse false positive rates."
+    ]
+  },
+  "quic-handshake": {
+    "gist": "QUIC is a transport protocol that runs over UDP and integrates TLS 1.3 directly, achieving 1-RTT connection establishment (0-RTT on resumption). It eliminates head-of-line blocking at the transport layer by giving each HTTP stream independent loss recovery, and supports connection migration so mobile clients survive IP address changes without reconnecting.",
+    "key_concepts": [
+      "UDP-based: QUIC runs over UDP to avoid TCP's kernel-level head-of-line blocking and to allow protocol logic to live in userspace, enabling faster iteration than kernel TCP stack changes.",
+      "Integrated TLS 1.3: QUIC bakes TLS 1.3 handshake into the transport handshake itself. First connection costs 1 RTT (vs 1 TCP + 1 TLS = 2 RTT for TLS 1.2). Resumption via session tickets achieves 0-RTT.",
+      "Per-stream loss recovery: each QUIC stream has independent flow control and retransmission. A lost packet on stream 3 does not block streams 1 and 2 — unlike TCP where one lost packet stalls the entire connection.",
+      "Connection migration: QUIC connections are identified by a connection ID, not the 4-tuple (src IP, src port, dst IP, dst port). When a mobile client switches from WiFi to LTE, the connection ID persists and the connection continues seamlessly.",
+      "0-RTT data: a client with a prior session ticket can send application data in the first packet. Risk: 0-RTT data is not replay-protected, so only idempotent requests (GET) should use it.",
+      "HTTP/3: HTTP over QUIC. HPACK header compression is replaced by QPACK (header compression compatible with out-of-order delivery). Adoption now exceeds 25% of web traffic."
+    ],
+    "interview_angle": "The interviewer is testing whether you understand why QUIC exists (TCP head-of-line blocking, ossification of the TCP stack by middleboxes) and what the actual performance gain is. The key signal is explaining that HTTP/2 over TCP still has transport-layer HOL blocking that QUIC eliminates.",
+    "common_questions": [
+      "Why does HTTP/2 over TCP still have head-of-line blocking despite multiplexing?",
+      "What does QUIC's 0-RTT resumption gain and what does it risk?",
+      "How does QUIC handle connection migration when a mobile client changes IP?"
+    ],
+    "gotchas": [
+      "QUIC eliminates application-layer HOL blocking but not all HOL blocking. A QUIC packet loss stalls retransmission for that specific stream only — but retransmitting still takes time. The gain is that other streams continue unaffected, not that loss recovery is faster.",
+      "0-RTT is not safe for non-idempotent requests. A middlebox or attacker can replay 0-RTT data from a previous session. Servers must either reject 0-RTT for state-changing operations or use application-level deduplication."
+    ]
+  },
+  "tcp-congestion-control": {
+    "gist": "TCP congestion control prevents senders from overwhelming the network by dynamically adjusting the send rate. Classic algorithms (Reno, CUBIC) infer congestion from packet loss — they increase the window until a drop, then halve it. BBR takes a different approach: it estimates the bottleneck bandwidth and RTT directly, pacing sends to match the pipe capacity without needing loss as a signal.",
+    "key_concepts": [
+      "Congestion window (cwnd): limits how much unacknowledged data can be in flight. The sender sends at min(cwnd, rwnd) where rwnd is the receiver's advertised window.",
+      "Slow start: cwnd doubles each RTT from 1 MSS until it reaches the slow-start threshold (ssthresh). Fast growth to quickly reach available capacity.",
+      "Congestion avoidance (AIMD): additive increase — cwnd grows by 1 MSS per RTT. On loss: multiplicative decrease — cwnd drops to ssthresh/2. This saw-tooth pattern is the signature of CUBIC on a bandwidth plot.",
+      "CUBIC: the Linux default since 2006. Uses a cubic function of time since last congestion event to grow cwnd faster after recovery, independent of RTT. Better utilization on high-bandwidth-delay-product links.",
+      "BBR (Bottleneck Bandwidth and RTT): models the network as a pipe. Estimates BtlBw (max sustainable bandwidth) and RTprop (minimum RTT). Paces sends at BtlBw, avoids filling buffers. Dramatically reduces bufferbloat. Now dominant in GCP and CDNs.",
+      "Buffer bloat interaction: CUBIC fills buffers before declaring loss, causing latency spikes. BBR avoids filling buffers because it paces to bandwidth, not to loss — giving similar throughput with much lower queuing delay."
+    ],
+    "interview_angle": "The interviewer wants to see if you can explain why loss-based congestion control (CUBIC) inflates latency and why BBR's model-based approach avoids it. This connects directly to bufferbloat and tail latency discussions.",
+    "common_questions": [
+      "Why does CUBIC cause high latency at high utilization even when there is no actual congestion?",
+      "How does BBR determine the sending rate without waiting for packet loss?",
+      "What happens when BBR and CUBIC compete for the same bottleneck link?"
+    ],
+    "gotchas": [
+      "BBR can be unfair to CUBIC flows on shared links. BBR's probing phase briefly over-sends to measure bandwidth, and it does not back off on loss the way CUBIC does. In mixed deployments, BBR flows can crowd out CUBIC flows.",
+      "Loss-based algorithms interpret buffer overflow as the congestion signal — but modern deep buffers (bufferbloat) mean loss only occurs after enormous queuing delay has already accumulated. By the time CUBIC reacts, latency has spiked to hundreds of milliseconds."
+    ]
+  },
+  "bufferbloat": {
+    "gist": "Bufferbloat is the phenomenon where large buffers in network devices cause significant queuing delay without increasing throughput. When a buffer is sized to hold seconds of data, it fills under congestion and then drains slowly — causing latency to balloon from milliseconds to seconds while bandwidth stays the same. CoDel (Controlled Delay) fixes this by measuring how long packets spend in the queue rather than how many packets are queued.",
+    "key_concepts": [
+      "Root cause: device manufacturers added large buffers to avoid packet loss (loss is visible; latency is not). TCP congestion control only backs off on loss — with a huge buffer, loss never occurs and TCP never slows down, but latency climbs to match buffer drain time.",
+      "Sojourn time: how long a packet sits in a queue. CoDel monitors sojourn time and drops packets when it exceeds a target (5ms by default) for longer than an interval (100ms). This is superior to queue-length-based dropping, which depends on link speed.",
+      "CoDel (Controlled Delay): a smarter active queue management (AQM) algorithm. Instead of dropping when the queue is full, it drops when sojourn time is persistently above target, inducing TCP backoff before the buffer is full.",
+      "FQ-CoDel: Fair Queuing combined with CoDel. Hashes flows into separate queues, serving them round-robin with CoDel drop logic. Prevents a single bulk download from destroying interactive traffic latency.",
+      "Impact: on a home router with FQ-CoDel, a simultaneous large download and video call can coexist with <5ms added latency for the interactive flow. Without it, the download can add 500ms+ of latency.",
+      "Relevance to cloud: datacenter switches also suffer bufferbloat. Incast (many-to-one communication patterns common in RPC fan-out) causes synchronized buffer filling and latency spikes."
+    ],
+    "interview_angle": "Bufferbloat connects TCP congestion control, queuing theory, and tail latency. The signal is explaining why bigger buffers make latency worse (not better) and articulating the CoDel insight: measure sojourn time, not queue length.",
+    "common_questions": [
+      "Why do large network buffers increase latency without improving throughput?",
+      "How does CoDel differ from traditional tail-drop queue management?",
+      "How does bufferbloat manifest in a datacenter during RPC fan-out (incast)?"
+    ],
+    "gotchas": [
+      "Adding buffer capacity does not fix bufferbloat — it makes it worse. More buffer means more queued data, which means higher latency before TCP backs off. The fix is smarter queue management (CoDel), not larger or smaller buffers alone.",
+      "Bufferbloat is not just a last-mile problem. Datacenter switches have deep buffers that cause incast-driven latency spikes on tightly coupled microservice calls. This is a real source of p99 latency degradation in distributed systems."
+    ]
+  },
+  "tls-handshake": {
+    "gist": "TLS (Transport Layer Security) encrypts communication between two parties. TLS 1.3 reduced the handshake from 2 RTTs to 1 RTT by combining key exchange and cipher negotiation in the first flight. Session resumption via pre-shared keys enables 0-RTT, where the client sends application data immediately — at the cost of no replay protection.",
+    "key_concepts": [
+      "TLS 1.2 handshake (2 RTT): ClientHello → ServerHello + Certificate + ServerHelloDone → ClientKeyExchange + ChangeCipherSpec + Finished → ServerChangeCipherSpec + Finished. Application data starts after 2 RTTs.",
+      "TLS 1.3 handshake (1 RTT): ClientHello includes key share and supported groups. Server replies with ServerHello + key share + encrypted Certificate + Finished in one flight. Application data starts after 1 RTT.",
+      "0-RTT resumption: client sends a pre-shared key from a prior session and includes application data in the first flight. Server can process it without waiting for the handshake to complete. Replay attacks are possible.",
+      "Certificate chain: the server's certificate is signed by an intermediate CA, which is signed by a root CA trusted by the client's browser/OS. The client validates the chain up to a trusted root. OCSP stapling lets servers provide proof the cert is not revoked without the client making a separate OCSP request.",
+      "mTLS (mutual TLS): both client and server present certificates. The server verifies the client's certificate, enabling strong service-to-service authentication in zero-trust architectures.",
+      "Forward secrecy: TLS 1.3 mandates ephemeral Diffie-Hellman key exchange. Past session keys cannot be decrypted even if the server's private key is later compromised."
+    ],
+    "interview_angle": "TLS comes up in system design when discussing API security, service-to-service auth, and latency optimization. The key signal is knowing the RTT costs of the handshake and the specific improvements TLS 1.3 made, plus understanding mTLS vs bearer tokens for service auth.",
+    "common_questions": [
+      "How many round trips does a TLS 1.3 handshake take, and why is this fewer than TLS 1.2?",
+      "What is the risk of 0-RTT session resumption?",
+      "When would you use mTLS vs a bearer token for service-to-service authentication?"
+    ],
+    "gotchas": [
+      "0-RTT data is vulnerable to replay attacks. An attacker who captures a 0-RTT packet can resend it to make the server repeat the action. This is why 0-RTT should only be used for idempotent operations, and servers should implement replay protection (nonce tracking, short acceptance windows).",
+      "TLS termination location matters. Terminating TLS at the load balancer (SSL offloading) means traffic between the load balancer and backend servers is unencrypted unless you add mTLS on that leg. In regulated environments, end-to-end encryption (or mTLS throughout) is required."
+    ]
+  },
+  "dns": {
+    "gist": "DNS (Domain Name System) translates human-readable domain names into IP addresses through a hierarchical delegation system. A query for 'api.example.com' traverses root servers → .com TLD servers → example.com authoritative servers, with each answer cached for its TTL. DNS is the internet's global phone book and the first step in every network connection.",
+    "key_concepts": [
+      "Resolution chain: recursive resolver (your ISP or 8.8.8.8) queries root servers for the TLD, TLD servers for the authoritative nameserver, and the authoritative nameserver for the final IP. Results are cached at each step.",
+      "TTL (Time To Live): how long a DNS answer can be cached. Short TTLs (30s) enable fast failover but increase resolver load. Long TTLs (1h+) reduce load but slow propagation of IP changes.",
+      "Record types: A (IPv4 address), AAAA (IPv6), CNAME (alias to another name), MX (mail server), TXT (arbitrary text, used for SPF/DKIM/domain verification), SRV (service location with port).",
+      "Negative caching: NXDOMAIN (name does not exist) responses are also cached for the SOA record's negative TTL. A DNS misconfiguration that returns NXDOMAIN can poison caches for hours.",
+      "DNS for load balancing: returning multiple A records with round-robin or geographic routing. Limited because clients may cache one IP and ignore others, and sick hosts are slow to remove from DNS due to TTL.",
+      "DNSSEC: cryptographic signing of DNS records to prevent spoofing (DNS cache poisoning). Adds complexity but protects against the Kaminsky attack (forged DNS responses)."
+    ],
+    "interview_angle": "DNS is foundational to every system design — service discovery, CDN routing, blue-green deployments, disaster recovery all use DNS. The signal is knowing TTL propagation latency and why 'just update DNS' is not instant failover.",
+    "common_questions": [
+      "How long does a DNS change take to propagate globally, and what controls this?",
+      "How does a CDN use DNS to route users to the nearest edge node?",
+      "What is a CNAME and when should you use it vs an A record?"
+    ],
+    "gotchas": [
+      "DNS TTL is advisory, not enforced. Resolvers are supposed to honor TTLs but many (especially mobile OS resolvers and ISP resolvers) cache records longer than the TTL. Setting TTL to 0 does not guarantee instant propagation.",
+      "DNS is not a reliable load balancer. Clients may pin to one resolved IP for the lifetime of a connection pool, ignoring subsequent DNS changes. DNS-based failover works, but with a propagation delay that depends on TTL and resolver compliance, not a hard SLA."
+    ]
+  },
+  "http2-multiplexing": {
+    "gist": "HTTP/2 multiplexes multiple request-response streams over a single TCP connection, eliminating the need to open parallel TCP connections or serialize requests on one connection (HTTP/1.1 pipelining). This removes application-level head-of-line blocking. However, a single lost TCP segment still stalls all streams because TCP delivers data in order — this remaining HOL blocking is what QUIC/HTTP/3 solves.",
+    "key_concepts": [
+      "Streams: each HTTP/2 request is a stream with an integer ID. Multiple streams interleave frames on the same connection — no waiting for one request to finish before the next starts.",
+      "Frame types: HEADERS (request/response headers), DATA (body), SETTINGS (connection config), WINDOW_UPDATE (flow control), PUSH_PROMISE (server push), GOAWAY (graceful close).",
+      "Header compression (HPACK): HTTP headers are compressed using a shared dynamic table. Repeated headers (User-Agent, Cookie) are sent as indexes into the table rather than full strings, reducing overhead by 60-85%.",
+      "Stream prioritization: clients can declare stream dependencies and weights. Servers can use this to serve higher-priority resources first. In practice, browser implementations are inconsistent.",
+      "Server push: the server can proactively send resources (CSS, JS) the client will need before the client requests them. Largely abandoned in practice — cache-aware push is complex, and browsers removed support.",
+      "TCP HOL blocking: a single lost TCP segment causes all streams to stall while TCP retransmits. On a 1% packet loss network, HTTP/2 can actually perform worse than HTTP/1.1 with multiple parallel connections."
+    ],
+    "interview_angle": "Interviewers test whether you can explain why HTTP/2 improves on HTTP/1.1 and where it falls short. The key signal is articulating the two-layer HOL problem: HTTP/2 fixes the application layer, but TCP's ordered delivery still causes transport-layer HOL blocking that QUIC resolves.",
+    "common_questions": [
+      "What problem does HTTP/2 multiplexing solve that HTTP/1.1 pipelines do not?",
+      "Why can HTTP/2 perform worse than HTTP/1.1 on lossy networks?",
+      "What does HTTP/3 fix that HTTP/2 cannot?"
+    ],
+    "gotchas": [
+      "HTTP/2 server push was a good idea that failed in practice. Pushed resources may already be cached by the client, wasting bandwidth. Cache digests (a proposed fix) were never standardized. Most CDNs and browsers have dropped server push support.",
+      "HTTP/2 connection coalescing: if two domains resolve to the same IP and share a TLS certificate (wildcard or SAN), the browser reuses the same HTTP/2 connection for both. This can cause unexpected behavior when one domain experiences issues."
+    ]
+  },
+  "load-balancing": {
+    "gist": "Load balancers distribute incoming requests across multiple servers to maximize throughput, minimize latency, and avoid overloading any single server. L4 load balancers operate at the TCP/IP level using IP and port — fast but content-blind. L7 load balancers parse HTTP and can route by URL, headers, or session — enabling richer routing decisions at higher cost.",
+    "key_concepts": [
+      "L4 (transport layer): forwards TCP/UDP packets based on source/destination IP and port. Does not inspect payload. Very fast — can be implemented in hardware (ASIC) or via kernel bypass (DPDK). Examples: AWS NLB, Google Maglev.",
+      "L7 (application layer): terminates the TCP connection, parses HTTP, routes based on URL path, Host header, cookies, or JWT claims. Can do SSL offloading, retries, authentication. Examples: NGINX, HAProxy, AWS ALB, Envoy.",
+      "Algorithms: round-robin (sequential), weighted round-robin (capacity-aware), least connections (routes to server with fewest active connections), IP hash (sticky by client IP), random-with-two-choices (pick two random, route to the less loaded).",
+      "Consistent hashing: maps keys to servers using a hash ring. Adding or removing a server only remaps a 1/N fraction of keys. Essential for session stickiness and cache routing where disruption on server change is expensive.",
+      "Health checks: load balancers periodically probe backends (TCP connect, HTTP GET with expected status). Unhealthy backends are removed from rotation. Active (probe-based) and passive (observing real traffic error rates) health checks complement each other.",
+      "Connection draining: when removing a backend (deploy, scale-down), the load balancer stops sending new connections but allows in-flight requests to complete. Prevents abrupt dropped requests during deployments."
+    ],
+    "interview_angle": "Load balancing is in every system design. The signal is knowing when to use L4 vs L7, understanding consistent hashing for session-sticky backends, and discussing health check strategies for zero-downtime deployments.",
+    "common_questions": [
+      "When would you choose an L4 load balancer over an L7 load balancer?",
+      "Why is consistent hashing preferred over simple modulo hashing for backend selection?",
+      "How do you deploy a new version of a service without dropping in-flight requests?"
+    ],
+    "gotchas": [
+      "Least-connections routing is not always best. A backend with many short-lived connections looks lightly loaded but may have high CPU usage from connection setup overhead. Combining connection count with active request rate gives a better picture.",
+      "Consistent hashing does not guarantee perfect balance. With a small number of servers and standard hashing, load can be uneven by 2x. Virtual nodes (each physical server maps to K points on the ring) smooth the distribution — Cassandra uses 256 virtual nodes per server."
+    ]
+  },
+  "nagle-algorithm": {
+    "gist": "Nagle's algorithm reduces network congestion by coalescing small TCP writes: if there is unacknowledged data in flight, hold new small writes until either the outstanding data is acknowledged or enough data has accumulated to fill a full segment. Delayed ACK complements this by waiting up to 200ms before acknowledging, hoping to piggyback a response. Together they create a 200ms latency spike on small-write workloads.",
+    "key_concepts": [
+      "Nagle's algorithm rule: if there is unacknowledged data outstanding, buffer new small writes until the ACK arrives (or MSS worth of data accumulates). Prevents the 'small packet flood' problem on chatty protocols over slow WANs.",
+      "Delayed ACK: instead of acknowledging each segment immediately, the receiver waits up to 200ms hoping to piggyback the ACK on a data packet going the other direction. Reduces ACK traffic by 50%.",
+      "The interaction deadlock: Nagle holds a write waiting for the ACK. Delayed ACK holds the ACK for 200ms. Neither side makes progress. The result is exactly 200ms of unnecessary latency on every small write followed by a read.",
+      "TCP_NODELAY: socket option that disables Nagle's algorithm. Standard in any latency-sensitive application: Redis, memcached, Nginx, PostgreSQL client libraries, HTTP/2 implementations.",
+      "When Nagle is appropriate: bulk data transfers where you want large segments and don't care about individual write latency. Old-school terminal protocols where every keystroke generates a tiny packet.",
+      "TCP_QUICKACK: Linux-specific socket option that disables delayed ACK for the next ACK, useful for request-response protocols where the receiver needs to ACK immediately before sending its response."
+    ],
+    "interview_angle": "This is a networking gotcha question. The signal is knowing that Nagle + Delayed ACK interact to produce 200ms latency, not just knowing what each does independently. Interviewers use this to probe how deep your TCP knowledge goes.",
+    "common_questions": [
+      "Why does a write-then-read on a TCP socket sometimes take 200ms?",
+      "When should you set TCP_NODELAY and when should you leave Nagle enabled?",
+      "What is the interaction between Nagle's algorithm and Delayed ACK?"
+    ],
+    "gotchas": [
+      "Disabling Nagle (TCP_NODELAY) on both sides is necessary. If only the sender disables it but the receiver still uses Delayed ACK, the receiver will still wait 200ms to ACK — causing the same latency spike in reverse for the next request-response cycle.",
+      "Nagle's algorithm was designed for WANs with high packet overhead relative to bandwidth. On modern LANs and datacenter networks where bandwidth is abundant, Nagle provides almost no benefit and TCP_NODELAY is the correct default for interactive protocols."
+    ]
+  },
+  "cache-write-strategies": {
+    "gist": "Cache write strategies determine how writes are handled between the cache and the backing store. Write-through updates both cache and database synchronously on every write (consistent, slower). Write-back updates the cache first and flushes the database asynchronously (faster, risks data loss). Write-around skips the cache on write entirely (correct for large one-time writes, but causes cache miss on next read).",
+    "key_concepts": [
+      "Write-through: write hits cache and database in the same request. Simple, always consistent, but doubles write latency. Good for write-rare, read-heavy data where consistency is critical.",
+      "Write-back (write-behind): write updates the cache; the database is updated asynchronously by a background flusher. Lower write latency, higher read hit rate, but cache crash before flush = data loss. Used in CPU L2/L3 caches, some database buffer pools.",
+      "Write-around: write goes directly to the database, bypassing the cache. Cache is populated only on subsequent reads (cache-aside / lazy loading). Correct for large batch writes or data that is unlikely to be read again soon.",
+      "Cache-aside (lazy loading): the application checks the cache first. On miss, reads from DB and populates the cache. On write, invalidates or updates the cache. Most common pattern in web applications (Redis + PostgreSQL).",
+      "Read-through: the cache sits in front of the DB for reads too — cache misses are filled by the cache layer, not the application. Simpler application logic but requires the cache to understand the data model.",
+      "Invalidation vs update on write: when data changes, you can delete the cache entry (invalidate, forcing the next read to repopulate) or write the new value directly. Invalidation is safer under concurrent writers; direct update risks cache-DB inconsistency if the write fails partway."
+    ],
+    "interview_angle": "The interviewer wants to see if you understand the consistency-latency-durability tradeoffs of each strategy. The key signal is knowing when each is appropriate and articulating the data loss risk of write-back — not just naming the strategies.",
+    "common_questions": [
+      "What is the risk of using write-back caching in a distributed system?",
+      "Why would you use write-around instead of write-through for a log ingestion pipeline?",
+      "How do you handle a cache miss in a cache-aside pattern without causing a thundering herd?"
+    ],
+    "gotchas": [
+      "Write-through does not prevent stale reads in a distributed cache if multiple application servers can write to the same key through different cache nodes. You need cache invalidation or a consistent hash ring to prevent multiple stale copies.",
+      "Cache-aside has a race condition: two threads simultaneously get a cache miss, both read from DB, and both write to cache. The second write may overwrite with older data if the reads hit different DB replicas. Use short TTLs and accept occasional inconsistency, or use locking around the miss-repopulate cycle."
+    ]
+  },
+  "cache-stampede": {
+    "gist": "A cache stampede (thundering herd) occurs when a popular cache key expires and hundreds of concurrent requests simultaneously miss the cache, all hitting the database at once. The database is suddenly overwhelmed by the same query repeated at high volume. The simplest fix is stale-while-revalidate: serve the expired value immediately and refresh in the background.",
+    "key_concepts": [
+      "The stampede trigger: a cached value's TTL expires. All concurrent requests that were being served from the cache now miss simultaneously. The database sees a spike of identical queries — a 100x amplification of the normal query rate.",
+      "Stale-while-revalidate: serve the expired (stale) value to the requestor immediately, and trigger a background refresh. The stale value is acceptable for a brief window. No thundering herd because only one background refresh hits the database.",
+      "Probabilistic early expiration (PER): before the TTL expires, with increasing probability, a request triggers an early background refresh. By the time the TTL actually expires, the cache has been refreshed and no stampede occurs. XFetch algorithm implements this.",
+      "Mutex/lock-based refresh: when a cache miss occurs, only one thread acquires a lock to refresh the cache. Other threads wait or serve stale while the refresh happens. Correct but adds synchronization overhead.",
+      "Cache warming: pre-populate the cache before expiry by scheduling a refresh job slightly before the TTL. Works for predictable TTLs but requires external coordination.",
+      "Jittered TTL: add random jitter to cache TTLs so not all keys for similar objects expire at the same time. Prevents synchronized mass expiry events."
+    ],
+    "interview_angle": "Cache stampede is a reliability failure mode, not just a performance issue. The key signal is proposing a concrete mitigation (stale-while-revalidate or probabilistic early expiration) rather than just naming the problem, and understanding why a naive mutex solution can create its own problems.",
+    "common_questions": [
+      "How would you prevent a cache stampede on a heavily trafficked key?",
+      "What is stale-while-revalidate and what consistency tradeoff does it make?",
+      "How do you prevent multiple application servers from simultaneously regenerating an expired cache entry?"
+    ],
+    "gotchas": [
+      "Using a lock/mutex to prevent stampede can create its own failure mode: if the thread holding the lock is slow (slow DB query, GC pause), all waiting threads pile up and you effectively re-create the thundering herd when the lock releases and all waiters wake.",
+      "Cache stampede is especially dangerous right after a cache flush or cold start — the entire cache is empty, so every request misses. Production systems need a 'cache warming' phase after deployments that flush the cache, or the first minutes of traffic can overwhelm the database."
+    ]
+  },
+  "lru-lfu-arc": {
+    "gist": "Cache eviction policies determine which items to remove when the cache is full. LRU (Least Recently Used) evicts the item that has not been accessed the longest. LFU (Least Frequently Used) evicts the item accessed the fewest times. ARC (Adaptive Replacement Cache) automatically balances recency and frequency by tracking ghost entries of recently evicted items and tuning its internal split without manual configuration.",
+    "key_concepts": [
+      "LRU: evicts the least recently used item. Excellent for temporal locality (items accessed recently are likely to be accessed again). Implemented with a doubly linked list + hash map for O(1) get/put. Destroyed by sequential scans that access each item exactly once, evicting the entire hot working set.",
+      "LFU: evicts the item with the lowest access count. Protects frequently accessed items (the working set for stable workloads). Slow to adapt when access patterns change — old high-frequency items linger even after they become irrelevant.",
+      "ARC: maintains four lists — T1 (recently seen once), T2 (recently seen twice or more), B1 (ghost entries of recently evicted T1 items), B2 (ghost entries of recently evicted T2 items). A hit on B1 grows the recency side; a hit on B2 grows the frequency side. Self-tunes to the current workload.",
+      "CLOCK / Second-Chance: an approximation of LRU using a circular buffer and a reference bit. Cheaper than true LRU because it avoids doubly linked list operations. Used by the Linux page cache and many database buffer pools.",
+      "Working set: the set of items that a workload actively accesses. A good eviction policy keeps the working set in cache. If cache size < working set size, any policy degrades — hardware capacity is the real fix.",
+      "Redis eviction policies: allkeys-lru, allkeys-lfu, volatile-lru (only keys with TTL), noeviction. Redis uses an approximation (samples N random keys, evicts the best candidate) rather than exact LRU for performance."
+    ],
+    "interview_angle": "LRU is the default mental model but has real failure modes. The signal is knowing when LRU breaks (scan resistance), knowing ARC as a self-tuning alternative, and understanding the O(1) implementation of LRU with a hash map + doubly linked list.",
+    "common_questions": [
+      "Implement an LRU cache with O(1) get and put.",
+      "Why does LRU perform poorly for database buffer pools during large table scans?",
+      "What does ARC do differently from LRU and LFU, and why is it better for mixed workloads?"
+    ],
+    "gotchas": [
+      "LRU is scan-unfriendly: a full table scan reads every page exactly once and evicts the entire buffer pool, making subsequent queries start cold. PostgreSQL's buffer pool uses a clock algorithm with a 'usage count' to give frequently used pages a second chance against scan eviction.",
+      "Exact LRU requires updating the position of every accessed item in a doubly linked list — under high concurrency this requires locking, which becomes a bottleneck. Most production systems use approximate LRU (CLOCK or random sampling) to avoid this."
+    ]
+  },
+  "cdn-architecture": {
+    "gist": "A CDN (Content Delivery Network) caches content at edge Points of Presence (PoPs) geographically close to users, reducing latency by serving from nearby nodes rather than the distant origin. Cache key design determines what gets cached separately, origin shielding collapses cache misses to a single origin request, and surrogate keys enable bulk cache purging without knowing every URL.",
+    "key_concepts": [
+      "Edge PoPs: geographically distributed servers that cache and serve content. A request from Tokyo is served from the Tokyo PoP, not the US origin — reducing latency from 150ms to 5ms for cached content.",
+      "Cache key: the identifier used to look up a cached response. Must include every dimension that changes the response (URL path, query params, Accept-Encoding, sometimes cookies). Including too many dimensions causes cache fragmentation; too few causes incorrect responses.",
+      "Origin shielding (mid-tier cache): an intermediate caching layer between edge PoPs and the origin. All edge cache misses go to the shield node first. If the shield has it, no origin request is made — collapsing thousands of simultaneous misses into one origin hit.",
+      "Surrogate keys (cache tags): metadata attached to cached objects that allows purging all objects with a given tag atomically. Example: tag every cached page that uses a product with product_id=123 so updating product 123 instantly purges all pages that show it.",
+      "Cache-Control headers: the origin controls CDN caching via Cache-Control: max-age (TTL), s-maxage (CDN-specific TTL), stale-while-revalidate, no-store, no-cache. Misunderstanding these is the most common CDN misconfiguration.",
+      "Dynamic content caching: CDNs can cache API responses with short TTLs (even 1-5 seconds) — at 10,000 req/s, a 1-second TTL means at most 1 origin request per second per cache key."
+    ],
+    "interview_angle": "CDN architecture is a system design staple. The signal is going beyond 'put a CDN in front of it' to discuss cache key design, origin shielding, and purging strategies. Interviewers specifically look for cache key pitfalls (too broad invalidates user-specific data; too narrow fragments the cache).",
+    "common_questions": [
+      "How would you design the cache key for an API that returns personalized content?",
+      "How does origin shielding reduce origin load during a traffic spike?",
+      "How do you instantly invalidate all CDN copies of a resource after an update?"
+    ],
+    "gotchas": [
+      "Vary header fragmentation: using Vary: User-Agent creates a separate cache entry per User-Agent string — thousands of entries for the same content. CDNs often ignore Vary: User-Agent for this reason. Only vary on dimensions with low cardinality (Accept-Encoding has 2-3 values).",
+      "Cache poisoning: if user-supplied input (a query param or header) is reflected in the response and included in the cache key, an attacker can poison the cache for other users. Always sanitize and explicitly configure what goes into the cache key."
+    ]
+  },
+  "hot-key-problem": {
+    "gist": "A hot key is a cache or database key that receives a disproportionate share of traffic — a celebrity's profile, a viral post, a trending product. Because consistent hashing maps a key to one shard, all traffic for that key hits one node, overwhelming it while others sit idle. The fix is to either serve from local in-process memory or shard the key across multiple cache nodes with a random suffix.",
+    "key_concepts": [
+      "Why it happens: consistent hashing is good for even distribution across N keys, but a power-law access distribution (a few keys get most traffic) defeats even perfect distribution — all traffic for the hot key still lands on one node.",
+      "Local in-process cache: cache the hot key's value in each application server's memory (e.g., a small Guava or Caffeine cache). Eliminates the network hop entirely for the hottest data. Tradeoff: stale for up to the local TTL, uses application memory, no invalidation mechanism.",
+      "Key sharding with suffix: store the hot key as key_0, key_1, ... key_N. Each write updates all N shards; each read picks a random shard. Spreads read load across N nodes. Stale reads are possible if shards are not updated atomically.",
+      "Read replicas: for Redis, promote the hot-key node to have more read replicas. More read capacity for the hot key but adds infrastructure complexity.",
+      "Hotspot detection: identify hot keys before they cause incidents by sampling key access rates in the cache client and alerting when any key exceeds a threshold of total node traffic.",
+      "Adaptive mitigation: Alibaba's Tair cache server automatically detects hot keys at the proxy layer and creates local copies on the proxy, serving subsequent requests without hitting the backend — fully transparent to the application."
+    ],
+    "interview_angle": "Hot key is a scalability deep-dive question. The signal is knowing that the fix is not 'add more cache nodes' (they don't help for a single key) and correctly diagnosing the root cause before prescribing the remedy.",
+    "common_questions": [
+      "How would you design a caching layer for a social media platform where celebrity posts get 1000x more reads than average?",
+      "Why does adding more Redis shards not fix a hot key problem?",
+      "What are the tradeoffs of a local in-process cache vs a distributed cache for hot key mitigation?"
+    ],
+    "gotchas": [
+      "Sharding a hot key with a suffix solves reads but complicates writes — you must update all N shards on every write, and if one shard update fails you have inconsistent copies. For write-heavy hot keys, this tradeoff needs explicit design.",
+      "Local in-process caches bypass the distributed cache invalidation mechanism. When the underlying data changes, the local cache continues to serve stale data until its TTL expires. For use cases where correctness matters, local cache TTLs must be very short (seconds), limiting the benefit."
+    ]
+  },
+  "mesi-cache-coherence": {
+    "gist": "MESI is a cache coherence protocol used in multi-core CPUs to keep per-core L1/L2 caches consistent. Each cache line is in one of four states: Modified (dirty, exclusive), Exclusive (clean, exclusive), Shared (clean, multiple cores have it), or Invalid. When a core writes, it must invalidate copies in other caches before proceeding — making writes expensive under heavy sharing.",
+    "key_concepts": [
+      "Modified (M): this core has the only copy and it differs from main memory. The core must write back to memory before another core can read it.",
+      "Exclusive (E): this core has the only copy and it matches main memory. Can upgrade to M on write without a bus transaction.",
+      "Shared (S): multiple cores have a clean copy. A write requires sending Invalidate to all sharers and waiting for acknowledgements before writing — this is the coherence overhead.",
+      "Invalid (I): the line is stale or not present. The core must fetch from another cache or from memory on the next access.",
+      "False sharing: two threads write to different variables that happen to live on the same 64-byte cache line. Each write invalidates the line for the other core, causing constant bouncing between Modified/Invalid states — catastrophic for performance. Fix: pad structs to align each variable to its own cache line.",
+      "Write-invalidate vs write-update: MESI uses write-invalidate (a write sends Invalidate to all sharers). Write-update (broadcast the new value) would keep sharers current but floods the bus with update messages."
+    ],
+    "interview_angle": "MESI comes up in systems programming and performance optimization interviews. The key signal is explaining false sharing with a concrete example and knowing that the fix is cache-line padding (typically 64 bytes on x86). Also connects to why lock-free data structures are carefully aligned.",
+    "common_questions": [
+      "What is false sharing and how do you detect and fix it?",
+      "Why does writing to a shared variable on a multi-core CPU involve a bus transaction?",
+      "How does MESI interact with memory ordering — can a read see a value before the Invalidate propagates?"
+    ],
+    "gotchas": [
+      "False sharing is invisible in the code — the variables are logically separate, and the bug only appears under concurrency on multi-socket systems. It is diagnosed with hardware performance counters (perf c2c on Linux, VTune) showing excessive cache line bouncing, not by reading the code.",
+      "MESI guarantees cache coherence but not memory ordering. Even with coherence, CPUs can reorder loads and stores relative to each other (speculative execution, store buffers). Memory barriers are a separate mechanism layered on top of coherence to establish ordering."
+    ]
+  },
+  "memory-ordering": {
+    "gist": "CPUs and compilers reorder instructions to improve throughput, which breaks concurrent programs that assume instructions execute in written order. The happens-before relation defines what guarantees one thread's writes are visible to another thread's reads. Memory barriers (fences) force the CPU to flush buffers and enforce ordering. C++ acquire/release semantics encode these guarantees in the type system.",
+    "key_concepts": [
+      "CPU store buffer: stores are placed in a per-core buffer before being written to the cache. Other cores may not see the store until the buffer drains. A store fence (sfence on x86) drains the store buffer.",
+      "x86 TSO (Total Store Order): x86 CPUs use a strong memory model. Loads are not reordered with loads; stores are not reordered with stores; but stores can be delayed past subsequent loads (store-load reordering). This is the only reordering x86 allows under TSO.",
+      "ARM weak ordering: ARM is much more relaxed — almost any reordering is permitted unless a barrier is present. Code that works correctly on x86 may fail on ARM despite being written correctly for TSO.",
+      "C++ memory_order_acquire/release: acquire on a load means 'no load or store in this thread can be reordered before this load'. Release on a store means 'no store in this thread can be reordered after this store'. Together they create a happens-before edge.",
+      "memory_order_seq_cst: the strongest ordering — full fence. All operations appear in a single global order to all threads. Also the default for std::atomic operations. Slowest because it requires both acquire and release semantics plus global ordering.",
+      "Double-checked locking (DCLP): a classic example. Checking a pointer, then acquiring a lock, then checking again — safe only if the pointer load has acquire semantics; otherwise the CPU can read the object's fields before the pointer assignment is visible."
+    ],
+    "interview_angle": "Memory ordering is a senior/staff-level topic. The interviewer wants to see if you understand why atomic operations are not free and what happens-before means precisely. The signal is knowing the difference between TSO and weak ordering, and why ARM requires explicit barriers where x86 does not.",
+    "common_questions": [
+      "Why is a flag variable not safe for thread synchronization without memory barriers?",
+      "What is the difference between memory_order_relaxed, acquire/release, and seq_cst?",
+      "Explain why the double-checked locking pattern requires acquire semantics on the pointer read."
+    ],
+    "gotchas": [
+      "x86's strong TSO model masks memory ordering bugs — code that relies on incorrect assumptions about ordering may work on x86 but fail on ARM or POWER. This is a real source of intermittent failures when porting software to mobile/server ARM hardware.",
+      "Compiler reordering is separate from CPU reordering. Even on x86, the compiler can reorder reads and writes at the IR level before generating TSO-safe code. std::atomic with any memory order prevents compiler reordering; only the CPU ordering differs by memory_order value."
+    ]
+  },
+  "amdahls-law": {
+    "gist": "Amdahl's Law states that the maximum speedup from parallelizing a program is bounded by its sequential (non-parallelizable) fraction. Speedup = 1 / (s + p/N) where s is the sequential fraction, p = 1-s is the parallel fraction, and N is the number of processors. Even with infinite CPUs, a 5% sequential fraction caps speedup at 20x.",
+    "key_concepts": [
+      "Formula: S(N) = 1 / ((1-p) + p/N) where p is the fraction that can be parallelized. As N → ∞, S → 1/(1-p). A 1% sequential fraction caps speedup at 100x regardless of hardware.",
+      "The trap: engineers optimize the parallel part when the sequential part is the actual bottleneck. Doubling the speed of 90% of the work only improves overall speed by ~47% if the other 10% is sequential.",
+      "Gustafson's Law: rebuts Amdahl for weak scaling. If you scale the problem size with hardware (bigger dataset, not faster result), the sequential fraction shrinks as a percentage. Most real-world scaling problems are weak scaling.",
+      "Sources of sequential work: coordination (locks, barriers), startup/shutdown, single-threaded I/O, initialization code, and any global state that must be updated atomically.",
+      "Application: 'add more servers' is not free — the coordination overhead (leader election, distributed consensus, cross-shard transactions) is the sequential fraction that limits scalability. The USL makes this concrete.",
+      "Practical implication: profile first. Parallelizing the second-biggest bottleneck while the first remains sequential is almost always wasted effort."
+    ],
+    "interview_angle": "Amdahl's Law is used to argue about scaling strategies. The signal is being able to apply the formula to a concrete scenario ('if 20% of your code is sequential, you cap at 5x speedup') and connecting it to why distributed system coordination costs matter at scale.",
+    "common_questions": [
+      "If 10% of a program is sequential, what is the maximum speedup you can achieve with any number of CPUs?",
+      "How does Amdahl's Law apply to horizontal scaling of a web service?",
+      "What is the difference between Amdahl's Law and Gustafson's Law?"
+    ],
+    "gotchas": [
+      "Amdahl's Law assumes the sequential fraction is fixed. In reality, adding more parallel workers often increases coordination overhead — the sequential fraction grows with N. The Universal Scalability Law captures this by adding contention and coherence terms.",
+      "Amdahl's Law applies within a single machine (parallelism) but also to distributed systems. The 'sequential fraction' in a distributed context is anything that requires global coordination: a distributed lock, a single leader, a global counter. These are the actual bottlenecks at scale."
+    ]
+  },
+  "littles-law": {
+    "gist": "Little's Law states that in any stable system, the average number of items in the system (L) equals the average arrival rate (λ) times the average time each item spends in the system (W): L = λW. This is a universal mathematical identity that holds regardless of arrival distribution, service time distribution, or system topology — making it an extremely powerful capacity planning tool.",
+    "key_concepts": [
+      "L = λW: the formula. L is average concurrency (items in flight), λ is throughput (items per second), W is average latency (seconds per item). Know any two, derive the third.",
+      "Thread pool sizing: a service handling 1000 req/s with 100ms average latency needs L = 1000 × 0.1 = 100 concurrent threads minimum. Add headroom for variance (p99 latency spikes increase L proportionally).",
+      "Queue depth: L includes both items being served and items waiting. Under overload, W grows (queueing time dominates), so L grows even at the same λ. This is why queues fill under load — not throughput, but latency.",
+      "Stability requirement: Little's Law only holds for stable systems (arrival rate ≤ service rate). Above the stability boundary, queues grow unboundedly and L → ∞.",
+      "Connection pool sizing: if a service calls a database at 5000 req/s and each query takes 2ms average, it needs 5000 × 0.002 = 10 concurrent database connections. Under-provisioning the pool causes request stacking.",
+      "Corollary: at fixed throughput, halving latency halves the required concurrency. This is why latency optimization is also a capacity optimization."
+    ],
+    "interview_angle": "Little's Law is the single most useful formula in system design. The signal is applying it spontaneously in a capacity discussion without being prompted — sizing a thread pool, a connection pool, or a queue depth using concrete numbers from the scenario.",
+    "common_questions": [
+      "A service handles 500 requests/second with a p50 latency of 200ms. How many concurrent requests are in flight on average?",
+      "How do you determine the right size for a database connection pool?",
+      "If we reduce average request latency from 100ms to 50ms at the same throughput, what happens to the number of in-flight requests?"
+    ],
+    "gotchas": [
+      "Little's Law uses averages, but real systems are dominated by tail latency. If your p99 latency is 10x your p50, the actual peak concurrency (not average) is what determines whether you hit resource limits. Size pools for p99, not p50.",
+      "Little's Law assumes a stable, ergodic system. During a traffic spike where λ temporarily exceeds μ (service rate), the law breaks down — queues grow and W increases non-linearly. This is the queueing theory insight: operating near capacity makes you extremely sensitive to bursts."
+    ]
+  },
+  "universal-scalability-law": {
+    "gist": "The Universal Scalability Law (USL) extends Amdahl's Law by adding a coherence penalty: throughput eventually peaks and then falls as you add more nodes. The formula is C(N) = N / (1 + α(N-1) + βN(N-1)) where α is contention (serialization) and β is coherence (cross-node coordination). When β > 0, retrograde throughput occurs — adding more servers actually hurts.",
+    "key_concepts": [
+      "Contention (α): the serialization fraction — parts of the system that must run single-threaded. Amdahl's Law captures this. Increasing α causes throughput to plateau as N grows.",
+      "Coherence (β): the cross-node coordination cost — messaging or synchronization required between all pairs of nodes when state changes. Grows as N(N-1). Even a tiny β causes retrograde throughput at large N.",
+      "Retrograde throughput: when β > 0 and N is large, adding nodes hurts total throughput. This is not theoretical — it happens in production with distributed locks, global counters, or full-mesh gossip protocols.",
+      "How to measure: fit the USL curve to benchmark data (throughput vs node count). The α and β parameters tell you where the bottleneck is — high α = fix serialization, high β = fix coordination.",
+      "Real-world examples of high β: 2PC (all participants must synchronize), Zookeeper with high write rate (all writes go through leader and replicate to majority), cache invalidation broadcasts (every write notifies every node).",
+      "Design implication: systems that scale linearly have α ≈ 0 and β ≈ 0 (share-nothing architectures like Kafka partitions, hash-sharded databases). Every distributed lock or global counter you add increases β."
+    ],
+    "interview_angle": "USL is the rigorous framework for explaining why 'just add more nodes' stops working. The signal is knowing the difference between contention (Amdahl) and coherence (USL addition), and naming a concrete example of a system design choice that increases β.",
+    "common_questions": [
+      "Why does adding more nodes to a database cluster sometimes decrease total throughput?",
+      "What is the difference between the contention and coherence terms in the Universal Scalability Law?",
+      "How would you redesign a distributed counter to minimize the USL coherence penalty?"
+    ],
+    "gotchas": [
+      "β (coherence) is the killer, not α (contention). A system with high α plateaus but stays stable. A system with non-zero β degrades — total throughput falls as you add nodes. Even β = 0.0001 causes visible degradation at hundreds of nodes.",
+      "The USL assumes the bottleneck is the coordinating mechanism, not the hardware. If you eliminate global coordination (go to a sharded, share-nothing design), you effectively set β = 0 and the system scales like Amdahl's Law predicts — which for small α is nearly linear."
+    ]
+  },
+  "circuit-breaker": {
+    "gist": "A circuit breaker wraps calls to a downstream dependency and tracks its failure rate. When failures exceed a threshold, the circuit 'opens' and subsequent calls fail fast without hitting the dependency, giving it time to recover. After a timeout, the circuit 'half-opens' to probe recovery with a test request. This prevents cascading failures where a slow dependency takes down its callers.",
+    "key_concepts": [
+      "Three states: Closed (normal operation, calls pass through, failures counted), Open (fast-fail, no calls to dependency, clock running), Half-Open (probe one request — if it succeeds, close the circuit; if it fails, reopen).",
+      "Failure detection: track error rate over a sliding window (e.g., >50% failures in the last 10 seconds, or >10 absolute failures). Avoid opening on a single error — use a minimum request count threshold.",
+      "Fast-fail benefit: an open circuit returns an error in microseconds instead of waiting for the dependency's timeout (potentially 30 seconds). This frees threads immediately, preventing the caller's thread pool from filling with blocked requests.",
+      "Fallback: when the circuit is open, return a cached response, a default value, or a degraded response. This is better than propagating an error if the feature is non-critical.",
+      "Integration with bulkheads: the circuit breaker prevents new requests from reaching a failing dependency; the bulkhead (separate thread pool) limits the number of requests queued up waiting. Together they contain the blast radius.",
+      "Implementations: Hystrix (Netflix, now in maintenance), Resilience4j (Java), Polly (.NET), service mesh circuit breaking (Istio, Linkerd) — the mesh can implement circuit breaking transparently without application code changes."
+    ],
+    "interview_angle": "Circuit breakers are a reliability pattern that shows up in every microservices design question. The signal is explaining the state machine precisely, the fallback strategy, and how it interacts with retries — naive retries into an open circuit defeat the purpose.",
+    "common_questions": [
+      "How does a circuit breaker prevent cascading failures in a microservices system?",
+      "What should a service return when its circuit breaker is open?",
+      "How do circuit breakers and retries interact — should you retry when the circuit is open?"
+    ],
+    "gotchas": [
+      "Retrying through an open circuit defeats its purpose. Retries should check whether the circuit is open before each attempt and stop immediately if it is. Using exponential backoff with circuit breaker awareness is the correct pattern.",
+      "Circuit breakers are per-dependency, not per-request. A single slow upstream service should have its own circuit breaker so it cannot open the circuit for every other upstream the caller depends on. Shared state across dependencies is a design mistake."
+    ]
+  },
+  "exponential-backoff-jitter": {
+    "gist": "When a request fails, naïve immediate retries all retry at the same time — creating a synchronized stampede that overwhelms the already-struggling service. Exponential backoff spaces retries geometrically (1s, 2s, 4s, 8s...). Adding full jitter (random delay in [0, cap]) breaks the synchronization so retrying clients are spread across the retry window, preventing the stampede from re-forming.",
+    "key_concepts": [
+      "Naive retry problem: 1000 clients fail at t=0, all retry at t=1s simultaneously. The retry wave hits the server at the same intensity as the original failure. Exponential backoff without jitter shifts the wave, not spreads it.",
+      "Exponential backoff formula: delay = min(cap, base × 2^attempt). Example: base=100ms, cap=20s → 100ms, 200ms, 400ms, 800ms... capped at 20s. Always set both a max attempt count and a cap.",
+      "Full jitter: delay = random(0, min(cap, base × 2^attempt)). AWS's analysis found full jitter best distributes load across the retry window — clients are uniformly spread, not bunched at the window boundary.",
+      "Decorrelated jitter: delay = min(cap, random(base, previous_delay × 3)). Achieves similar distribution to full jitter with slightly different statistical properties. AWS recommends full jitter for most cases.",
+      "Retry budget: limit total retries per time window or per client. Without a budget, a persistent failure causes each client to retry indefinitely, maintaining the server overload even as some requests succeed.",
+      "Idempotency requirement: retries only make sense if the operation is idempotent (or uses idempotency keys). Retrying a non-idempotent POST can cause duplicate charges, duplicate rows, etc."
+    ],
+    "interview_angle": "The interviewer wants to see if you understand why jitter is necessary (not just backoff) and how to set the parameters correctly. The signal is explaining the synchronized stampede problem and why uniform random jitter is specifically the fix.",
+    "common_questions": [
+      "Why is exponential backoff without jitter insufficient to prevent retry storms?",
+      "How do you choose the base delay, cap, and max retry count for a retry policy?",
+      "What happens if you retry a non-idempotent operation?"
+    ],
+    "gotchas": [
+      "Exponential backoff without jitter produces waves of retries at the same time across all clients (t=1s, all retry; t=2s, all retry again). The shape of the stampede is preserved — it is just shifted, not spread. Jitter is the essential ingredient for distribution.",
+      "Very short base delays with no jitter (e.g., retry immediately 3 times) can briefly overload a partially-recovered service before it has had time to stabilize, causing it to fail again. Always include at least a small initial delay, even before the first backoff."
+    ]
+  },
+  "deadlock": {
+    "gist": "A deadlock occurs when two or more threads each hold a resource the other needs, forming a cycle in the wait-for graph — none can proceed. Four conditions are necessary simultaneously: mutual exclusion, hold-and-wait, no preemption, and circular wait. Eliminating any one prevents deadlock. The most practical prevention: always acquire locks in a consistent global order.",
+    "key_concepts": [
+      "Mutual exclusion: the resource can only be held by one thread at a time. Without this, no deadlock is possible.",
+      "Hold-and-wait: a thread holds one resource while waiting for another. Eliminating this (require all resources to be acquired atomically) is impractical in most systems.",
+      "No preemption: a thread cannot be forced to release a resource. Databases handle this by aborting one transaction to break the cycle.",
+      "Circular wait: thread A waits for thread B, thread B waits for thread A. This is the one condition most efficiently broken in practice by enforcing a global lock-acquisition order.",
+      "Lock ordering: assign a total order to all locks in the system and always acquire them in that order. If every thread acquires mutex_A before mutex_B, circular wait is impossible — even under all other conditions.",
+      "Deadlock detection: maintain a wait-for graph and run cycle detection (DFS). Databases do this periodically (or continuously) and abort one of the transactions in the cycle to break it. The aborted transaction retries.",
+      "Livelock: threads actively respond to each other's actions but make no forward progress (think two people in a hallway both stepping the same direction). Not a deadlock (threads are not blocked) but equally problematic."
+    ],
+    "interview_angle": "Deadlock is a classic concurrency interview topic. The signal is correctly stating all four Coffman conditions and knowing that lock ordering is the most practical prevention strategy — not timeout-based detection, which is a recovery mechanism, not prevention.",
+    "common_questions": [
+      "What are the four conditions necessary for a deadlock?",
+      "How do databases detect and recover from deadlocks?",
+      "Write code that demonstrates a deadlock between two threads and then fix it."
+    ],
+    "gotchas": [
+      "Lock timeouts detect deadlocks but do not prevent them. A thread that times out on a lock acquisition may retry and deadlock again. Timeouts are a recovery mechanism; consistent lock ordering is the prevention mechanism.",
+      "Database deadlocks are different from thread deadlocks — databases detect them via cycle detection in the wait-for graph and abort the transaction with the smallest cost to break the cycle, allowing the other transaction to proceed. The aborted transaction is expected to retry."
+    ]
+  },
+  "mutexes-semaphores": {
+    "gist": "A mutex (mutual exclusion lock) allows only one thread at a time to execute a critical section, with ownership semantics — only the thread that acquired it can release it. A semaphore is a generalized counter that allows up to N concurrent holders, useful for resource pools. A condition variable lets a thread atomically release a mutex and sleep until signalled, and is the fundamental building block of producer-consumer queues.",
+    "key_concepts": [
+      "Mutex: binary lock with ownership. Only the acquiring thread can release it. Recursive mutexes allow the same thread to acquire multiple times. Non-recursive mutexes deadlock on recursive acquire — a common bug.",
+      "Counting semaphore: sem_wait() decrements; sem_post() increments. Allows N concurrent holders. No ownership — any thread can call sem_post(). Used for bounded resource pools (database connections, file descriptors).",
+      "Condition variable: allows a thread to atomically release a mutex and sleep (pthread_cond_wait). Another thread calls pthread_cond_signal() or pthread_cond_broadcast() to wake waiters. Always recheck the condition in a while loop due to spurious wakeups.",
+      "Spurious wakeups: POSIX permits condition variable waits to return without being signalled. Code that uses if (condition) instead of while (condition) will break in production on some platforms.",
+      "Read-write lock: allows multiple concurrent readers OR one exclusive writer. Better than a mutex for read-heavy workloads. Risk: write starvation if reads are continuous.",
+      "Producer-consumer pattern: the canonical condition variable use case. Producer acquires lock, adds item, signals consumer. Consumer acquires lock, waits on condition (while queue is empty), consumes item. Both sides reccheck the condition in a while loop."
+    ],
+    "interview_angle": "This is a coding interview staple. Interviewers test whether you can implement producer-consumer correctly using a mutex + condition variable, and whether you know to use while (not if) for the condition check. Also expect questions on semaphore vs mutex semantics.",
+    "common_questions": [
+      "Implement a bounded producer-consumer queue using a mutex and condition variables.",
+      "What is the difference between a mutex and a semaphore?",
+      "Why must condition variable waits always be inside a while loop, not an if statement?"
+    ],
+    "gotchas": [
+      "Forgetting the while loop for condition variable waits is the single most common threading bug. Spurious wakeups are real and can cause threads to proceed on an unsatisfied condition, leading to incorrect behavior that is extremely hard to reproduce.",
+      "Releasing a mutex from a different thread than the one that acquired it is undefined behavior in POSIX — this is a mutex ownership violation. If you need this semantics (producer releases, consumer consumes), use a semaphore, which has no ownership constraint."
+    ]
+  },
+  "lock-free-vs-wait-free": {
+    "gist": "Lock-free algorithms guarantee system-wide progress — at least one thread always makes progress in a finite number of steps, even if individual threads may retry indefinitely. Wait-free is stronger: every thread completes its operation in a bounded number of steps regardless of what other threads do. Neither requires locks, but both require careful use of atomic operations (CAS, fetch-and-add).",
+    "key_concepts": [
+      "Lock-free guarantee: the system as a whole makes progress. One thread might loop on a CAS indefinitely if other threads keep pre-empting it, but at least one thread succeeds. No deadlock; starvation is theoretically possible.",
+      "Wait-free guarantee: every individual thread completes in a bounded number of steps. Stronger than lock-free. Rare in practice because wait-free algorithms are complex and often slower in practice despite the stronger theoretical guarantee.",
+      "Compare-and-swap (CAS): the fundamental atomic primitive. Atomically sets a location to a new value only if it currently equals an expected value. Returns whether the swap happened. The basis of most lock-free data structures.",
+      "ABA problem: a CAS succeeds incorrectly because a location was changed from A to B and back to A between the read and CAS. The CAS sees A and swaps, not knowing B happened in between. Fix: tagged pointers (stamp the value with a version counter).",
+      "Backoff under contention: under high contention, many CAS operations fail and retry, consuming CPU without useful work. Exponential backoff between CAS retries reduces contention. Under extreme contention, a mutex can outperform a CAS loop.",
+      "Real-world lock-free: java.util.concurrent.atomic classes, Disruptor ring buffer (wait-free), RCU (Read-Copy-Update) in the Linux kernel, Michael-Scott queue."
+    ],
+    "interview_angle": "The interviewer is testing whether you know what 'lock-free' actually guarantees (not just 'no mutex'). The signal is articulating the difference between lock-free and wait-free progress guarantees, and knowing that lock-free does not mean faster under all conditions.",
+    "common_questions": [
+      "What is the difference between lock-free and wait-free algorithms?",
+      "What is the ABA problem and how do you prevent it?",
+      "Under what conditions does a lock-free CAS loop perform worse than a mutex?"
+    ],
+    "gotchas": [
+      "Lock-free does not mean fast. Under high contention, CAS retry loops can cause CPU cache line bouncing that is worse than a fair mutex with a wait queue. Always benchmark before replacing a mutex with a CAS loop.",
+      "The ABA problem is subtle and rarely caught in code review. It only manifests when a pointer or value cycles through the same state between a load and a CAS. Tagged pointers (using the low bits of a pointer for a version counter) are the standard fix, but they reduce the addressable pointer space."
+    ]
+  },
+  "async-io-epoll-io-uring": {
+    "gist": "Traditional blocking I/O ties up a thread while waiting for an operation to complete. epoll allows one thread to monitor thousands of file descriptors and act only when they become ready, but still requires a syscall per I/O operation after the notification. io_uring goes further: operations are submitted to a shared ring buffer in userspace and the kernel drains them asynchronously — no per-operation syscall, no user-kernel context switch per I/O.",
+    "key_concepts": [
+      "Blocking I/O: one thread per connection. Simple model but threads are expensive (1-8 MB stack each). At 10,000 connections you need 10,000 threads — impractical.",
+      "select/poll: poll all file descriptors for readiness. O(N) per call — unusable at thousands of fds. epoll replaces this with O(1) per event using kernel-managed event sets.",
+      "epoll: register interest in events on fds with epoll_ctl. Block on epoll_wait until any fd is ready. React to readiness by issuing the I/O syscall (read/write). Readiness-based, not completion-based — you still need the I/O syscall after the notification.",
+      "io_uring: submit I/O operations to a submission ring buffer (SQE) shared with the kernel. The kernel drains the ring and places completions in the completion ring buffer (CQE). No syscall needed if the ring is not full (kernel polls in kernel thread). Supports async file I/O, network I/O, and even non-I/O operations like timeouts.",
+      "Syscall overhead: each system call requires a user-kernel context switch (~100ns). At 1M IOPS, syscall overhead dominates. io_uring's batch submission eliminates most of this overhead.",
+      "Comparison: epoll is mature and supported everywhere. io_uring is Linux 5.1+ (2019), has had security issues requiring careful configuration, but offers dramatically better throughput at high IOPS (benchmark: NGINX with io_uring shows 20-30% higher throughput than epoll)."
+    ],
+    "interview_angle": "This is a systems programming deep-dive. The signal is explaining the progression from blocking I/O → select → epoll → io_uring and what each level adds. Knowing the readiness vs completion distinction between epoll and io_uring shows genuine depth.",
+    "common_questions": [
+      "Why is a thread-per-connection model impractical at high concurrency?",
+      "What is the difference between readiness-based I/O (epoll) and completion-based I/O (io_uring)?",
+      "How does io_uring reduce syscall overhead compared to epoll?"
+    ],
+    "gotchas": [
+      "epoll edge-triggered (EPOLLET) mode only notifies on state transitions (blocked → ready), not on level (continuously ready). If you don't drain the entire buffer on notification, you miss data until the next write arrives. Level-triggered (EPOLLIN, the default) notifies as long as data is available — safer but requires more wakeups.",
+      "io_uring has had serious security vulnerabilities (arbitrary kernel code execution bugs) that required disabling it in some environments (Docker default config). Verify your kernel version and patch level before enabling io_uring in production containers."
+    ]
+  },
+  "goroutines-virtual-threads": {
+    "gist": "OS threads are expensive (1-8 MB stack, kernel scheduling) which limits concurrency to thousands of threads. Goroutines (Go) and Java virtual threads (JDK 21) are lightweight user-space abstractions that start with tiny stacks (~4 KB) and are multiplexed onto OS threads by a user-space scheduler, enabling millions of concurrent tasks at low memory cost.",
+    "key_concepts": [
+      "M:N scheduling: M goroutines/virtual threads multiplexed onto N OS threads (where N ≈ CPU core count). The user-space scheduler assigns goroutines to OS threads and migrates them when they block.",
+      "Go's GMP model: G (goroutine) is scheduled onto M (OS thread) by P (logical processor). There are GOMAXPROCS Ps (typically = CPU cores). Work-stealing: an idle P steals goroutines from other Ps' run queues.",
+      "Goroutine stack growth: goroutines start with a 4 KB stack and grow dynamically via stack copying (pre-1.4) or segmented stacks. This is what makes creating millions of goroutines practical.",
+      "Java virtual threads (JDK 21, JEP 444): virtual threads mount onto platform threads (OS threads). When a virtual thread blocks on I/O, it unmounts and the platform thread is free to run another virtual thread. Blocking the carrier thread (JNI, synchronized block) prevents unmounting.",
+      "Preemptive vs cooperative scheduling: older Go used cooperative scheduling (goroutines yield at function calls). Go 1.14+ added asynchronous preemption — goroutines can be preempted at any safe point, preventing long goroutines from starving others.",
+      "Channel and goroutine cost: a goroutine is ~2 KB; a channel operation involves a scheduler interaction. Creating 1 million goroutines costs ~2 GB RAM — practical for most use cases but requires awareness of the memory envelope."
+    ],
+    "interview_angle": "This comes up when discussing server architecture, thread-per-request vs async models, and Go vs Java design choices. The signal is articulating why lightweight concurrency enables writing sync-looking code (virtual threads, goroutines) without the performance penalty of OS threads.",
+    "common_questions": [
+      "How does Go's goroutine scheduler differ from the Java thread model (pre-virtual threads)?",
+      "What happens when a goroutine or virtual thread blocks on I/O?",
+      "Why can you create millions of goroutines but only thousands of OS threads?"
+    ],
+    "gotchas": [
+      "Java virtual threads cannot unmount from the carrier thread while inside a synchronized block. If your virtual thread does I/O inside a synchronized block, it pins the carrier thread, defeating the purpose of virtual threads. Replace synchronized with ReentrantLock in I/O paths for virtual thread compatibility.",
+      "Goroutines are not OS threads — you cannot CPU-pin a goroutine, and goroutines may be rescheduled mid-execution. Code that relies on thread-local storage (via thread ID) does not work correctly with goroutines. Go's sync.Pool and per-P data structures are the idiomatic alternative."
+    ]
+  },
+  "tail-latency-percentiles": {
+    "gist": "Averages hide the latency that users actually experience. P99 latency is the latency experienced by the slowest 1% of requests — in a high-traffic system, 1% is millions of users. More critically, when a single user request fans out to 100 backend calls in parallel, the overall response time is dominated by the slowest (p99) of those calls. Hedged requests are the most effective mitigation.",
+    "key_concepts": [
+      "Percentile arithmetic: at p99, 1 in 100 requests is slow. With 100 parallel dependencies, the probability that at least one exceeds p99 is 1-(0.99^100) ≈ 63%. Fan-out amplifies tail latency dramatically.",
+      "Hedged requests: send a duplicate request to a second server if the first hasn't responded by the p95 deadline. Accept whichever responds first. Google's 'The Tail at Scale' showed this cuts p99 significantly at the cost of ~5% extra load.",
+      "Tied requests: issue requests to multiple replicas simultaneously and cancel the slower ones once one completes. Stronger than hedging but requires cancellation support from backends.",
+      "Common causes of tail latency: garbage collection pauses (JVM stop-the-world), lock contention, disk seek jitter, OS scheduling jitter, network packet loss requiring retransmit, memory pressure causing page faults.",
+      "SLOs and percentiles: define SLOs at meaningful percentiles (p50, p95, p99, p999). A p50 SLO is useless — it guarantees nothing about 50% of your users. p99 or p999 SLOs force you to actually control tail behavior.",
+      "Histograms vs averages: always use histograms (or HDR Histogram) for latency. Averages aggregate useful signal. A single 10s response mixed with 999 10ms responses gives a 20ms average — meaningless."
+    ],
+    "interview_angle": "The signal is articulating the fan-out amplification effect (serial dependencies multiply p99 exposure) and proposing concrete mitigations (hedged requests, p99 SLOs, latency budgets per tier). Knowing why averages are useless is entry-level; knowing the mathematics of tail amplification is the differentiator.",
+    "common_questions": [
+      "Why does a microservices architecture worsen tail latency compared to a monolith?",
+      "What are hedged requests and what tradeoff do they make?",
+      "How do you set a meaningful latency SLO for a service that fans out to 50 backends?"
+    ],
+    "gotchas": [
+      "P99 of parallel fan-out is not the p99 of a single service — it is much worse. If each of 100 calls has p99 = 100ms, the joint p99 (all complete within X ms) follows the order statistic distribution. The expected maximum of 100 samples from a distribution with p99=100ms is well above 100ms.",
+      "Hedged requests increase total backend load. On a system already near capacity, hedging at the p95 deadline means 5% of requests generate 2x backend load — this can trigger the very overload that causes tail latency. Implement hedging with a budget (e.g., max 10% of requests hedged at any time)."
+    ]
+  },
+  "queueing-theory-mm1": {
+    "gist": "An M/M/1 queue models a single server with Poisson arrivals and exponential service times. The key insight is that wait time grows nonlinearly with utilization: W_q = ρ/(μ(1-ρ)) where ρ = λ/μ is utilization. At 50% utilization wait time is manageable; at 90% utilization wait time is 9x the service time; at 95% it is 19x. Systems must maintain headroom below the nonlinear knee of the curve.",
+    "key_concepts": [
+      "ρ = λ/μ: utilization = arrival rate / service rate. When ρ ≥ 1, the queue is unstable — it grows without bound. When ρ < 1, the queue is stable and Little's Law applies.",
+      "Mean wait time in queue: W_q = ρ/(μ(1-ρ)). This is the hockey-stick formula. At ρ=0.5, W_q = 1/μ (one service time). At ρ=0.9, W_q = 9/μ. The factor is ρ/(1-ρ): 0.5, 1, 2, 4, 9, 19 for ρ = 0.33, 0.5, 0.67, 0.8, 0.9, 0.95.",
+      "M/M/c queue: c servers sharing one queue. More realistic for thread pools. Latency is dramatically lower than c × M/M/1 because idle servers absorb bursts. Use the Erlang C formula for exact results.",
+      "Practical headroom rule: keep utilization below 70% for interactive services, 80% for batch. Above these points, any burst causes disproportionate latency spikes because the system is near the knee of the curve.",
+      "Variance matters: M/M/1 assumes exponential service times. Real services with high coefficient of variation (σ/μ >> 1) — e.g., because some requests are much slower — have worse queuing behavior than M/M/1 predicts. The Pollaczek-Khinchine formula captures this.",
+      "Jackson networks: chains of M/M/1 queues (modeling microservice call chains) can be analyzed independently — each queue has arrival rate equal to the throughput of the prior stage. Total end-to-end latency is the sum of per-stage wait times."
+    ],
+    "interview_angle": "The signal is applying the ρ/(1-ρ) relationship spontaneously to a capacity scenario. Saying 'we should keep utilization below 70-80%' with a mathematical justification separates a strong candidate from someone just parroting rules of thumb.",
+    "common_questions": [
+      "Why does latency spike so dramatically as a server approaches 100% CPU utilization?",
+      "How do you use queueing theory to size a thread pool or server fleet?",
+      "What is the difference between utilization and saturation?"
+    ],
+    "gotchas": [
+      "Utilization is not the same as CPU percentage reported by 'top'. A server can have 50% CPU but 95% I/O utilization on the disk or network. The M/M/1 analysis applies to the bottleneck resource, which must be identified first using the USE method.",
+      "Queuing theory assumes steady-state. During transient load spikes (traffic burst lasting less than the average service time), queues build temporarily even when average utilization is below 1. This is why load testing at sustained rates misses burst behavior."
+    ]
+  },
+  "use-method": {
+    "gist": "The USE Method (Utilization, Saturation, Errors) is a systematic checklist for diagnosing performance problems. For every resource in the system — CPU, memory, disks, network interfaces, lock objects — check how busy it is (utilization), whether work is backing up (saturation), and whether errors are occurring. This structured approach finds bottlenecks quickly instead of guessing.",
+    "key_concepts": [
+      "Utilization: the percentage of time the resource is busy serving work. 70% CPU utilization is normal; 99% sustained is a bottleneck. High utilization alone is not a problem — it depends on whether saturation follows.",
+      "Saturation: the degree to which the resource has extra work queued that it cannot immediately service. CPU run queue length > number of CPUs means saturation. Disk I/O wait time growing means disk saturation.",
+      "Errors: hardware errors, dropped packets, failed system calls. Errors at low utilization indicate a misconfiguration or hardware fault, not a capacity problem.",
+      "Resource checklist: CPU (utilization: %usr+%sys; saturation: run queue length; errors: machine check exceptions), Memory (utilization: used/total; saturation: page-ins/s, swapping; errors: OOM events), Disk (utilization: iostat %util; saturation: await time; errors: I/O errors), Network (utilization: throughput vs capacity; saturation: retransmit rate, drop rate; errors: interface errors).",
+      "Complementary methods: RED method (Rate, Errors, Duration) is better for request-oriented services (microservices, APIs). USE is better for infrastructure resources. USE finds 'why is my server slow?'; RED finds 'why are my requests slow?'.",
+      "Workflow: check utilization first (is anything near 100%?), then saturation (is work queuing?), then errors (are things failing?). High utilization + high saturation = capacity problem. Low utilization + errors = configuration/software problem."
+    ],
+    "interview_angle": "The USE method is a structured debugging framework. The signal is applying it systematically to a vague 'my system is slow' problem rather than jumping to conclusions. Mentioning RED alongside USE shows breadth.",
+    "common_questions": [
+      "Walk me through how you would diagnose a production latency spike using the USE method.",
+      "What is the difference between utilization and saturation?",
+      "How does the USE method differ from the RED method, and when do you use each?"
+    ],
+    "gotchas": [
+      "100% disk utilization reported by iostat does not mean the disk is the bottleneck. For SSDs, the utilization metric measures whether the device is busy, not whether it is saturated. Check I/O latency (await) and IOPS relative to device specs — an SSD at 100% 'utilization' with 0.1ms await is not saturated.",
+      "Memory utilization is not 'free memory / total memory'. Linux uses free memory for the page cache — 'used' memory includes cache, which is reclaimable. The real saturation signal for memory is swap activity (si/so in vmstat), not the used percentage."
+    ]
+  },
+  "latency-numbers": {
+    "gist": "Certain latency benchmarks are so fundamental that engineers use them as a shared vocabulary for system design decisions. The key insight is that each storage tier is roughly 1000x slower than the previous one: L1 cache (~1 ns) → L2 (~4 ns) → RAM (~100 ns) → NVMe SSD (~100 µs) → rotating disk (~10 ms) → datacenter RTT (~0.5 ms) → cross-region RTT (~100 ms).",
+    "key_concepts": [
+      "CPU cache hierarchy: L1 ~1 ns (4 cycles), L2 ~4 ns, L3 ~30-40 ns. Cache misses that reach DRAM cost ~100 ns — 100x slower than L1. This is why data structure layout (cache locality) matters for CPU-bound code.",
+      "Memory access: ~100 ns. Sequential memory reads are much faster due to hardware prefetching. Cache-friendly data structures (arrays > linked lists) can be 10x faster for the same algorithmic complexity.",
+      "NVMe SSD random read: ~100 µs (0.1 ms). Sequential SSD reads are much faster (~1 GB/s). 1000x slower than RAM — every random disk I/O deserves scrutiny.",
+      "Datacenter RTT: ~0.5 ms same-zone, ~1-2 ms same-region cross-AZ. A microservice call chain with 10 hops at 1 ms each costs 10 ms before any compute.",
+      "Cross-region RTT: US East to US West ~40 ms, US to Europe ~80 ms, US to Asia ~150 ms. Synchronous cross-region calls are latency killers.",
+      "Mutex lock/unlock: ~25 ns uncontended. Lock contention under concurrency can make this orders of magnitude worse. Context switch: ~1-10 µs. Memory copy (1 MB): ~250 µs."
+    ],
+    "interview_angle": "Latency numbers are used as sanity checks in system design. The signal is using them spontaneously to reject or validate design choices: 'we can't do a synchronous cross-region DB call on the hot path — that's 80ms of irreducible latency'. Knowing the order of magnitude is more important than memorizing exact values.",
+    "common_questions": [
+      "A service makes 5 microservice calls in sequence, each taking about 2ms. What is the minimum end-to-end latency?",
+      "Why is it problematic to do a database read on every HTTP request in a high-traffic API?",
+      "Compare the latency of serving data from RAM vs. from an SSD vs. from a remote database."
+    ],
+    "gotchas": [
+      "These numbers change over time and vary by hardware generation. NVMe SSDs are 10x faster than SATA SSDs. Cloud instance RAM bandwidth varies. Use the numbers as order-of-magnitude estimates, not precise benchmarks — the key is knowing the relative ranking and magnitude gaps.",
+      "Network RTT is only the propagation delay — it does not include processing time, serialization, or queuing at the remote service. A database query with 1ms RTT might take 10ms total due to query execution time. Always measure end-to-end latency, not just network RTT."
+    ]
+  },
+  "timeouts": {
+    "gist": "Every network call must have a timeout. Without one, a thread waiting on a slow or failed dependency can block indefinitely — and enough blocked threads fill the thread pool, making the caller unavailable even though nothing is wrong with it. Timeouts are the minimum viable resilience primitive. The right value is empirically derived from observed p99 latency, not a round number.",
+    "key_concepts": [
+      "Why no timeout = availability risk: a thread pool of 200 threads, each waiting 30 seconds on a slow database, fills completely in the time it takes 200 requests to arrive at normal traffic rates. The service appears down to all subsequent callers.",
+      "Connection timeout vs read timeout: connection timeout limits how long to wait for TCP connection establishment. Read timeout limits how long to wait for a response after the connection is open. Both are necessary — a connected but silent server can block indefinitely without a read timeout.",
+      "Setting the right value: measure the p99 of the dependency's response time under normal conditions. Set the timeout at 2-3× p99. Setting it too tight (at p50) causes spurious timeouts; setting it too loose (30s) provides no protection.",
+      "Deadline propagation: in a call chain A → B → C, A has a 100ms total budget. A should pass its remaining deadline to B (deadline - elapsed), so B can set its own call to C within the remaining budget. Without propagation, B's timeout may fire after A's, wasting B's work.",
+      "Timeout budget: use a single request-level deadline (gRPC deadline, context.WithDeadline in Go) that propagates through all downstream calls. This is more correct than per-hop timeouts that can sum to more than the user's SLO.",
+      "Interaction with retries: after a timeout, the original request may still be executing on the server. Retrying a non-idempotent request after a timeout risks double-execution. Always implement idempotency keys or check for previous results before retrying."
+    ],
+    "interview_angle": "Timeouts are the simplest resilience pattern but commonly misconfigured. The signal is knowing both values (connection + read), deriving the value from p99 not intuition, and understanding deadline propagation across a call chain.",
+    "common_questions": [
+      "A downstream service starts responding slowly. Without circuit breakers, how do timeouts protect the caller?",
+      "How do you propagate a request deadline across multiple microservice calls?",
+      "What is the difference between a connection timeout and a read timeout?"
+    ],
+    "gotchas": [
+      "Setting a timeout does not cancel the work on the server. The server may continue processing the request after the client has timed out and moved on. For non-idempotent operations, this can cause duplicate side effects (double charges, duplicate records) if the client retries.",
+      "Timeouts interact badly with connection pools. A timed-out request may leave a connection in a mid-protocol state (e.g., mid-query on a database connection). The pool should detect this and discard rather than return the connection for reuse, or the next caller gets a corrupted connection."
+    ]
+  },
+  "idempotency": {
+    "gist": "An idempotent operation produces the same result whether executed once or many times. GET and DELETE are naturally idempotent; POST is not. Idempotency keys are client-generated UUIDs that allow a server to recognize and deduplicate repeated requests — essential for payment APIs and any operation where the client cannot determine from a timeout whether the first attempt succeeded.",
+    "key_concepts": [
+      "Natural idempotency: GET (reading the same data N times gives the same result), PUT (setting a resource to a value N times has the same end state), DELETE (deleting something that no longer exists is usually a no-op or a 404 — idempotent).",
+      "Non-idempotent POST: 'create a new order' is not idempotent — N identical POSTs create N orders. Network timeouts leave the client unable to know if the order was created, making safe retries impossible without idempotency keys.",
+      "Idempotency key implementation: client generates a UUID (idempotency-key header). Server stores (key → result) in a durable store before executing the operation. On duplicate request with the same key, return the stored result without re-executing. Key must be stored atomically with the operation result.",
+      "Idempotency key expiry: keys are stored for a finite window (Stripe: 24 hours). After expiry, the same key is treated as a new request. This is fine because legitimate retries happen within seconds to minutes, not days.",
+      "At-least-once delivery: message systems (Kafka, SQS) guarantee at-least-once delivery, not exactly-once. Consumers must be idempotent or deduplicate — store processed message IDs and skip duplicates.",
+      "Exactly-once semantics: Kafka producers + transactional consumers can achieve exactly-once end-to-end by combining idempotent producers (dedup on broker) and consumer offsets committed atomically with output writes."
+    ],
+    "interview_angle": "Idempotency is tested in payment system design, message processing design, and API design questions. The signal is explaining why a timeout leaves the client in an unknown state and how idempotency keys solve it — not just saying 'use PUT instead of POST'.",
+    "common_questions": [
+      "How would you design a payment API that can be safely retried after a network timeout?",
+      "How do you make a Kafka consumer idempotent?",
+      "Why is DELETE considered idempotent even though the resource is gone after the first call?"
+    ],
+    "gotchas": [
+      "Storing the idempotency key and executing the operation must be atomic. If you store the key, the server crashes, and the operation didn't execute, a replay will incorrectly return the (non-existent) stored result. Use a database transaction to commit the key and the operation result together.",
+      "Client-generated UUIDs can collide, though the probability is negligible. More importantly, different clients may independently choose the same key (e.g., a simple counter reset). Scope idempotency keys to a client/user combination, not globally, to prevent one client's key from affecting another's requests."
+    ]
+  },
+  "bulkheads": {
+    "gist": "The bulkhead pattern partitions resources — thread pools, connection pools, or queues — per downstream dependency so that one slow or failing service can only consume its own allocation and cannot starve the rest of the system. Named after ship bulkheads that isolate compartments, preventing a single hull breach from sinking the vessel.",
+    "key_concepts": [
+      "Thread pool isolation: instead of a shared thread pool for all downstream calls, each dependency gets its own. If service B becomes slow and fills its pool with blocked threads, service A's thread pool is untouched and continues serving normally.",
+      "Connection pool isolation: each downstream database or service gets its own connection pool. A slow database that exhausts its connection pool does not starve connections to other databases.",
+      "Semaphore-based bulkhead: a cheaper alternative to separate thread pools. A semaphore limits concurrent calls to each dependency. Simpler to implement but does not isolate thread execution — one slow call still occupies a thread from the shared pool.",
+      "Bulkhead sizing: the pool size per dependency should be sized based on expected concurrency (via Little's Law) plus headroom. Under-sizing causes legitimate traffic to be rejected; over-sizing defeats the isolation purpose.",
+      "Combined with circuit breaker: bulkheads contain damage while a dependency is degrading; circuit breakers stop further damage once the failure threshold is reached. Together they implement defense-in-depth for downstream failures.",
+      "Kubernetes resource limits: CPU/memory limits per container are a form of bulkheading at the infrastructure level — one pod cannot starve other pods on the same node."
+    ],
+    "interview_angle": "Bulkheads come up in microservices resilience design. The signal is distinguishing thread pool isolation (true bulkhead) from semaphore isolation (partial bulkhead) and explaining how bulkheads work synergistically with circuit breakers.",
+    "common_questions": [
+      "How does a bulkhead pattern prevent one failing service from taking down an entire application?",
+      "What is the difference between thread pool isolation and semaphore isolation for bulkheads?",
+      "How do you determine the right size for a per-dependency thread pool?"
+    ],
+    "gotchas": [
+      "Bulkheads add overhead — separate thread pools mean more threads, more context switching, and more memory. If you have 20 downstream dependencies and each gets a 20-thread pool, you need 400 threads minimum just for outbound calls. Balance isolation granularity against total thread count.",
+      "Bulkheads do not help if the caller's own thread pool is shared. In a reactive/async system where all I/O uses a common event loop, bulkheads must be implemented at the rate-limiting level (semaphores on pending requests), not thread pool level."
+    ]
+  },
+  "load-shedding": {
+    "gist": "Under overload, a system that tries to serve every request will serve all of them slowly — eventually the queuing delay grows so large that every response arrives after its timeout. Load shedding proactively rejects excess requests with 503 to keep latency acceptable for the requests that do get through. Serving 80% of requests well is better than serving 100% of requests too slowly to be useful.",
+    "key_concepts": [
+      "The overload collapse: at 100% utilization, queueing delay grows unboundedly. Requests pile up faster than they are served; mean latency climbs; clients time out and retry (amplifying load further); the system enters a death spiral. Shedding prevents this.",
+      "Admission control: the upstream mechanism that decides whether to accept a new request. Token bucket / leaky bucket rate limiters shed excess requests before they enter the system. Load-based admission control sheds when the server's own metrics (CPU, queue depth, latency) exceed thresholds.",
+      "Priority-based shedding: assign priorities to request classes. Under load, shed lowest-priority traffic first. Example: shed background analytics requests before user-facing API calls; shed free-tier users before paid-tier users.",
+      "Backpressure: rather than silently dropping requests, signal the upstream caller to slow its send rate. HTTP 429 (Too Many Requests) + Retry-After header, gRPC flow control, TCP receive window shrinking — these propagate the overload signal up the call chain.",
+      "Client-side load shedding: an overloaded server can reject connections; the load balancer should detect this (via health checks or active response codes) and route around the overloaded instance. Clients should also implement local rate limits.",
+      "Graceful degradation: shed non-essential features before the core feature. A search service under load might drop spell correction and personalization before dropping the core search results."
+    ],
+    "interview_angle": "Load shedding is tested in reliability and capacity planning questions. The signal is explaining why serving all requests slowly is worse than shedding some, and proposing a concrete priority-based shedding strategy rather than just 'return 503 when busy'.",
+    "common_questions": [
+      "How would you protect a service from being overwhelmed during a traffic spike?",
+      "What is the difference between load shedding and rate limiting?",
+      "How do you propagate overload signals upstream in a microservices call chain?"
+    ],
+    "gotchas": [
+      "Load shedding based on current queue depth can overshoot — by the time the queue is full, you are already in trouble. Better: shed based on leading indicators (CPU trend, p99 latency trend, request rate vs capacity) to stay ahead of the collapse.",
+      "Shedding requests at the wrong layer is counterproductive. Shedding at the load balancer is most efficient (early rejection, no downstream work). Shedding at the application layer after the request has done significant work (DB read, auth check) wastes most of the capacity you were trying to protect."
+    ]
+  },
+  "ddia": {
+    "gist": "Designing Data-Intensive Applications by Martin Kleppmann is the definitive systems book for senior/staff engineers. It covers the full stack from storage engines and encoding formats through distributed replication, partitioning, transactions, and stream processing — connecting theory to the design decisions in real production systems like Kafka, Cassandra, Spanner, and Postgres.",
+    "key_concepts": [
+      "Part I — Foundations: reliability (hardware faults, software errors, human errors), scalability (load parameters, performance numbers, scaling approaches), and maintainability (operability, simplicity, evolvability).",
+      "Part II — Data Models and Storage: relational vs document vs graph models; B-trees vs LSM trees; column stores; encoding formats (JSON, Protobuf, Thrift, Avro) and schema evolution.",
+      "Part III — Distributed Data: replication (leader-follower, multi-leader, leaderless), partitioning (range vs hash), transactions (ACID, isolation levels, serializability), distributed systems problems (clocks, ordering, consensus), and stream processing.",
+      "Key insight on consistency: the book distinguishes consistency in ACID (application invariants) from consistency in CAP (linearizability) and consistency in replication (convergence) — three different meanings of one word.",
+      "Key insight on streaming: stream processing is a generalization of batch processing. Kafka as a log is the unifying abstraction — it decouples producers and consumers, enables replay, and enables derived data stores (search indexes, caches) to be rebuilt from the log.",
+      "Key insight on derived data: OLTP databases, search indexes, caches, and analytics stores are all views over the same underlying data. CDC + stream processing is the architecture that keeps these views in sync."
+    ],
+    "interview_angle": "DDIA is the shared vocabulary for systems design interviews. The signal is referencing specific concepts from the book in context — not as trivia, but as tools to reason about a design problem. Saying 'this is the same tradeoff DDIA describes between read and write amplification in storage engines' shows you have internalized the material.",
+    "common_questions": [
+      "What are the main tradeoffs between a row store and a column store for analytics workloads?",
+      "How would you keep a search index in sync with your primary database?",
+      "What does DDIA say about the relationship between batch and stream processing?"
+    ],
+    "gotchas": [
+      "The book is frequently misquoted on CAP. DDIA explicitly states that CAP is a narrow theorem about a specific kind of partition and consistency, and that it is less useful for practical design decisions than PACELC or simply understanding the replication lag and consistency model of your specific database.",
+      "DDIA was published in 2017 and some technology sections are dated (e.g., Hadoop MapReduce as a primary example). The conceptual frameworks are timeless; the specific technology examples should be mentally updated to current equivalents (Flink, Spark, DeltaLake, etc.)."
+    ]
+  },
+  "database-indexes": {
+    "gist": "A database index is an auxiliary data structure that trades write overhead and storage for faster reads. Without an index, every query is a full table scan — O(N) rows examined. With a B-tree index, point queries are O(log N) and range queries traverse a linked leaf list. The art is choosing which columns to index and in what order.",
+    "key_concepts": [
+      "B-tree index: the default for OLTP. Supports equality and range queries. Index entries are (key, pointer to row). Leaf pages contain all entries in sorted order and are linked for sequential range scans.",
+      "Hash index: O(1) for equality lookups but cannot support range queries or ordering. Some databases support hash indexes explicitly (PostgreSQL, MySQL MEMORY engine). In-memory hash maps are used by memcached and Redis.",
+      "Composite index and leftmost prefix rule: an index on (a, b, c) can accelerate queries filtering on a, (a, b), or (a, b, c) — but not on b or c alone. The leading column must be present in the WHERE clause for the index to be used.",
+      "Covering index: an index that contains all columns referenced by a query (both WHERE and SELECT). The query engine never touches the main table — it reads everything from the index. Dramatically faster for wide tables with targeted queries.",
+      "Index selectivity: a highly selective index (many distinct values, e.g., email) eliminates most rows early. A low-selectivity index (e.g., boolean is_active) may cause the optimizer to choose a table scan instead.",
+      "Write overhead: every insert, update, or delete must update all covering indexes. A table with 10 indexes pays 10x the index maintenance cost on writes. Over-indexing is a common cause of slow writes."
+    ],
+    "interview_angle": "Database indexes come up in both system design (choose the right index for a query pattern) and coding interviews (explain why a query is slow). The signal is knowing the leftmost prefix rule for composite indexes and the covering index concept — these are the depth markers beyond 'just add an index'.",
+    "common_questions": [
+      "Why would a query on column B not use an index on (A, B)?",
+      "What is a covering index and when should you use one?",
+      "How do indexes affect write performance, and how do you decide when adding an index is worth the cost?"
+    ],
+    "gotchas": [
+      "Indexes are not free on reads either. The query planner may choose not to use an index if it estimates the table scan is faster — this happens for low-selectivity columns (few distinct values) or when the query returns a large fraction of rows. Always EXPLAIN the query to verify index usage.",
+      "Partial indexes (WHERE clause on the index definition) are powerful and underused. An index on (user_id) WHERE status = 'active' is much smaller and faster than an index on (user_id, status) for queries that only ever filter on active users."
+    ]
+  },
+  "transaction-isolation-levels": {
+    "gist": "Isolation levels define which concurrency anomalies a database prevents versus allows. Higher isolation prevents more anomalies but requires more coordination (locking or version tracking). Most databases default to Read Committed — preventing dirty reads but allowing non-repeatable reads and phantom reads. True Serializable prevents all anomalies but is rarer than marketed.",
+    "key_concepts": [
+      "Dirty read: reading an uncommitted value from another transaction. Prevented by Read Committed and above. Example: read a balance that another transaction is about to roll back.",
+      "Non-repeatable read: reading the same row twice in a transaction and getting different values because another transaction committed between reads. Prevented by Repeatable Read and above.",
+      "Phantom read: a query returns different rows on re-execution within a transaction because another transaction inserted rows matching the query condition. Prevented by Serializable.",
+      "Write skew: two transactions each read data the other will modify, and each writes based on the combined view. Neither dirty read, non-repeatable read, nor phantom — it is allowed under Snapshot Isolation. Example: doctor on-call system where both doctors check 'is another doctor on call?' and both go off-call simultaneously.",
+      "Snapshot Isolation (SI): each transaction reads a consistent snapshot from its start time. Implemented via MVCC. Prevents dirty reads and non-repeatable reads, does NOT prevent write skew. Often marketed as 'Repeatable Read' (MySQL, Oracle) even though it is technically stronger than SQL-standard Repeatable Read but weaker than Serializable.",
+      "Serializable Snapshot Isolation (SSI): PostgreSQL's SERIALIZABLE level. Adds conflict detection on top of SI — detects write skew and aborts one of the transactions. True serializability with much lower overhead than 2PL."
+    ],
+    "interview_angle": "Isolation levels are a deep-dive topic that separates senior from mid-level engineers. The signal is knowing the specific anomaly each level prevents, understanding that 'Repeatable Read' in MySQL is actually Snapshot Isolation, and explaining write skew as the anomaly that SI misses.",
+    "common_questions": [
+      "What is write skew and which isolation levels prevent it?",
+      "What is the difference between Snapshot Isolation and true Serializability?",
+      "Why do most databases default to Read Committed rather than Serializable?"
+    ],
+    "gotchas": [
+      "MySQL calls Snapshot Isolation 'REPEATABLE READ' — this is misleading. SQL-standard Repeatable Read only prevents non-repeatable reads, not write skew. MySQL's implementation actually provides stronger guarantees than the standard name implies. PostgreSQL's REPEATABLE READ is true SQL-standard (allows phantoms but prevents non-repeatable reads).",
+      "Increasing isolation level does not automatically make your application correct. Write skew under Snapshot Isolation is not always caught — if your application logic relies on a 'check then act' pattern (check a condition, then write based on it), you may silently have write skew bugs even in production. SELECT FOR UPDATE or SERIALIZABLE isolation is required to prevent them."
+    ]
+  },
+  "stream-processing-kafka": {
+    "gist": "Kafka is a distributed, durable, append-only log. Producers write messages to partitions; consumers read at their own pace via offsets, so slow consumers never block fast ones. Consumer groups enable parallel consumption where each partition is exclusively owned by one group member. Kafka is the backbone of event-driven architectures, enabling decoupled, replayable data pipelines.",
+    "key_concepts": [
+      "Topics and partitions: a topic is divided into N partitions. Each partition is an ordered, immutable log. Ordering is guaranteed within a partition, not across partitions. Messages with the same key always go to the same partition (via key hashing).",
+      "Offsets: consumers track their position in each partition via an offset — the index of the next message to read. Offsets are committed (checkpointed) periodically. On restart, the consumer resumes from the last committed offset.",
+      "Consumer groups: each group sees every message exactly once. Within a group, each partition is assigned to exactly one consumer. Rebalancing (re-assigning partitions) happens when consumers join or leave the group — a brief pause in consumption.",
+      "Retention: Kafka retains messages for a configurable time (or size) regardless of whether they have been consumed. Consumers can replay from the beginning of the log — essential for rebuilding derived data stores or replaying after a bug fix.",
+      "Exactly-once semantics: requires idempotent producers (broker deduplicates producer retries by sequence number) AND transactional consumers that commit offsets and output writes atomically. Without both, at-least-once is the realistic guarantee.",
+      "Stream processing: Kafka Streams and Flink consume from Kafka, apply transformations (filter, join, aggregate, windowed operations), and produce to output topics or sinks. Windowing requires deciding how to handle late-arriving events — watermarks define the point past which late events are discarded or routed to a dead letter queue."
+    ],
+    "interview_angle": "Kafka is in almost every large system design. The signal is explaining the partition model (why ordering is per-partition not global), the consumer group model, and the conditions required for exactly-once semantics. Also knowing when Kafka is the wrong choice (need strong ordering across keys, need synchronous request-reply).",
+    "common_questions": [
+      "How does Kafka guarantee message ordering, and what are its limitations?",
+      "What is required to achieve exactly-once semantics end-to-end with Kafka?",
+      "How would you use Kafka to keep a search index in sync with a primary database?"
+    ],
+    "gotchas": [
+      "Kafka guarantees ordering within a partition, not across partitions. If you need global ordering (e.g., for a single user's events), all messages for that user must go to the same partition (by user_id key). Adding partitions later changes the key-to-partition mapping and breaks per-key ordering for existing keys.",
+      "Consumer group rebalancing pauses all consumers in the group. With many partitions and slow consumers, rebalancing can take minutes and cause visible pipeline gaps. Incremental cooperative rebalancing (Kafka 2.4+) addresses this by moving only affected partitions rather than reassigning all of them."
+    ]
+  },
+  "change-data-capture": {
+    "gist": "Change Data Capture (CDC) captures every insert, update, and delete from a database and publishes them as a stream of events. Rather than polling (expensive, laggy), CDC reads the database's WAL directly — low latency and zero impact on the query workload. CDC enables streaming database changes into downstream systems: search indexes, caches, analytics warehouses, other databases.",
+    "key_concepts": [
+      "WAL-based CDC: tools like Debezium read the PostgreSQL logical replication slot or MySQL binlog. Each committed transaction produces one or more events describing the exact row changes. Latency is typically under 100ms from commit to downstream delivery.",
+      "Initial snapshot: before CDC can capture changes, it needs a consistent baseline. Debezium takes a consistent snapshot of each table while starting the replication slot, then switches to streaming. This is the trickiest operational step — the snapshot can take hours for large tables.",
+      "Schema evolution: the database schema will change over time (ADD COLUMN, ALTER TYPE). CDC events must carry schema information so consumers can decode them correctly. Debezium uses a schema registry (Confluent or Apicurio) to version event schemas.",
+      "Outbox pattern: instead of publishing to Kafka directly from application code, write to an 'outbox' table in the same database transaction as the business data. CDC then picks up the outbox rows and publishes them. This guarantees atomicity between the DB write and the event publication without distributed transactions.",
+      "Exactly-once challenges: the WAL can be re-read after a connector restart, producing duplicate events. Consumers must be idempotent (deduplicate by event ID or use upsert semantics) or rely on Kafka's exactly-once transactional API.",
+      "Use cases: real-time search index updates (Elasticsearch), cache invalidation, audit logs, data warehousing, cross-service data replication, event sourcing."
+    ],
+    "interview_angle": "CDC is the correct answer to 'how do you keep a search index in sync with your database' and 'how do you replicate data to an analytics warehouse in near-real-time'. The signal is knowing the WAL-reading mechanism (not polling), the outbox pattern for atomicity, and the initial snapshot challenge.",
+    "common_questions": [
+      "How would you keep an Elasticsearch index in sync with a PostgreSQL database in near-real time?",
+      "What is the outbox pattern and why is it preferable to publishing events directly from application code?",
+      "How does CDC handle schema changes to the source database?"
+    ],
+    "gotchas": [
+      "CDC does not give you exactly-once out of the box. WAL reading guarantees at-least-once delivery (events can be redelivered after a connector restart). Downstream consumers must handle duplicates — use upsert operations (not insert) for idempotency.",
+      "Large initial snapshots can take hours and generate significant replication lag. During the snapshot, incoming writes continue but are not yet captured in the change stream. The transition from snapshot-complete to streaming must be carefully coordinated to avoid gaps in the event history."
+    ]
+  },
+  "oltp-vs-olap": {
+    "gist": "OLTP (Online Transaction Processing) databases handle many concurrent, short transactions on individual records — a row store is optimal because each transaction touches a few columns of a few rows. OLAP (Online Analytical Processing) databases run complex queries that aggregate millions of rows across a few columns — a column store is optimal because it reads only the relevant columns and compresses same-type values aggressively.",
+    "key_concepts": [
+      "Row store layout: all columns of a row are stored contiguously on disk. Optimal for fetching or updating a single row (OLTP). Wasteful for analytics — reading one column out of 100 fetches 99 unnecessary columns from every page.",
+      "Column store layout: each column is stored as a separate file or segment. Analytical queries that sum 'revenue' across 1 billion rows read only the revenue column — 1/100 the I/O of a row store. Examples: Redshift, BigQuery, Snowflake, DuckDB, Parquet files.",
+      "Compression: column stores achieve high compression ratios because all values in a column have the same type and often similar magnitude. Run-length encoding on a sorted 'country' column compresses thousands of rows to a handful of (value, count) pairs.",
+      "Vectorized execution: column stores process batches of column values using SIMD instructions. An aggregation on a compressed integer column can process 16-32 values per CPU instruction — orders of magnitude faster than row-at-a-time processing.",
+      "HTAP (Hybrid Transactional/Analytical Processing): systems like SingleStore, CockroachDB, or TiDB try to serve both workloads. The tradeoff: neither is as fast as a specialized system. Usually implemented by maintaining row and column replicas and routing queries appropriately.",
+      "Star/snowflake schema: OLAP data is typically modeled as a fact table (events, transactions) with foreign keys to dimension tables (user, product, date). This denormalization enables efficient join pruning during analytical queries."
+    ],
+    "interview_angle": "This comes up when designing data platforms or explaining why you wouldn't run analytics on the production OLTP database. The signal is the column store insight: reading only relevant columns and compressing them aggressively changes the I/O cost by orders of magnitude.",
+    "common_questions": [
+      "Why would you use a column store instead of a row store for analytics queries?",
+      "How does column compression improve query performance beyond just reducing storage?",
+      "How would you architect a system that needs both fast transactional writes and fast analytical queries?"
+    ],
+    "gotchas": [
+      "Column stores are not always better for analytics. Queries that need all columns of individual rows (e.g., SELECT * ... LIMIT 10) are slower in a column store because reconstructing each row requires reading from all column files. Point queries on column stores are pathologically bad — use an OLTP database for those.",
+      "Parquet files are column-oriented but not a column database — they are storage format. Without a query engine that understands the layout (DuckDB, Spark, BigQuery), you lose the vectorization and predicate pushdown benefits. The file format alone does not give you analytical speed."
+    ]
+  },
+  "train-vs-serve": {
+    "gist": "Training and serving are two distinct workloads with opposite optimization objectives. Training maximizes GPU utilization using large batches and can tolerate minutes of latency per step. Serving minimizes p99 latency using small batches (or batch size 1) on live requests where users wait. The same model code often runs in fundamentally different execution environments for each phase.",
+    "key_concepts": [
+      "Training optimization: maximize GPU utilization and throughput. Large batch sizes amortize GPU launch overhead; mixed-precision (fp16/bf16) doubles compute throughput; gradient checkpointing trades compute for memory. Latency per step is irrelevant as long as the GPU is busy.",
+      "Serving optimization: minimize tail latency. Small batches (or single requests) to avoid batch assembly wait time; quantization (int8, int4) reduces model size and inference time; kernel fusion reduces CUDA launch overhead. GPU utilization is lower — that's acceptable.",
+      "Training frameworks: PyTorch (dominant), JAX, TensorFlow. Serving runtimes: TorchServe, Triton Inference Server, TF Serving, ONNX Runtime. The serving runtime applies optimizations (graph fusion, layer elimination) that are incompatible with training.",
+      "Model export: models trained in PyTorch are exported to ONNX or TorchScript for serving. ONNX Runtime applies backend-specific optimizations (CUDA, TensorRT, OpenVINO) automatically.",
+      "Batching in serving: dynamic batching groups incoming requests into a batch up to a latency budget. At 10 req/s, batching for 10ms assembles batches of ~10 requests, improving GPU utilization without significantly increasing latency.",
+      "Hardware differences: training uses A100/H100 GPUs with high memory bandwidth for weight updates. Serving can use smaller GPUs (T4, A10) or even CPUs (for small models with low QPS), and CPUs are preferred when latency SLOs are tight and model is small."
+    ],
+    "interview_angle": "ML system design questions probe whether you understand why training and serving are separate systems. The signal is explaining the batch size / latency tradeoff and knowing that serving requires different hardware, different execution graphs, and different optimization passes than training.",
+    "common_questions": [
+      "Why can't you use the same code and infrastructure for model training and model serving?",
+      "What is dynamic batching and what tradeoff does it make in an inference server?",
+      "How would you optimize a PyTorch model for low-latency inference in production?"
+    ],
+    "gotchas": [
+      "Quantization can degrade model accuracy, especially for models with outlier activations (a common issue with large language models). Always validate model quality metrics (accuracy, BLEU, F1) after quantization before deploying — do not assume quantized = same quality as fp32.",
+      "Online (real-time) serving and offline (batch) inference are different serving modes. Batch inference can maximize throughput with large batches and long job durations. Online serving must meet latency SLOs for individual requests. Designing a serving system requires knowing which mode is needed — many ML platforms (SageMaker, Vertex AI) support both."
+    ]
+  },
+  "feature-stores": {
+    "gist": "A feature store is a central repository for ML feature definitions and their computed values, ensuring that the same feature is computed identically in the training pipeline (offline) and at serving time (online). Without a feature store, teams independently recompute features in different codebases — introducing subtle differences (training-serving skew) that degrade model accuracy in production without obvious errors.",
+    "key_concepts": [
+      "Training-serving skew: the same logical feature (e.g., 'user's average order value in the last 30 days') is computed in a Spark job for training and in Python code at serving time. Any difference in the computation — different time zones, different null handling, different join logic — corrupts the training distribution relative to what the model sees at inference.",
+      "Offline store: stores historical feature values for training set generation. Typically a data warehouse or object store (Parquet in S3). Must support point-in-time joins — joining feature values to training examples using the feature value that existed at the time of the label event (not the current value).",
+      "Online store: serves low-latency feature lookups at inference time. Typically a key-value store (Redis, DynamoDB, Bigtable). Stores only the latest value per entity (user, item), pre-computed by a batch or streaming pipeline.",
+      "Point-in-time joins (temporal joins): critical for preventing data leakage in training. If you join user features using their current values, the model trains on data that would not have been available at prediction time — inflating offline metrics and causing production degradation.",
+      "Feature pipeline: computes feature values from raw data and writes to both offline and online stores. Can be batch (hourly/daily Spark jobs) or streaming (Flink/Kafka for near-real-time features like 'number of clicks in the last 5 minutes').",
+      "Feature reuse: once a feature is defined and computed in the store, any team can use it in any model without re-implementing it. This is the productivity argument for a feature store — not just consistency, but team velocity."
+    ],
+    "interview_angle": "Feature stores come up in ML platform design. The signal is explaining training-serving skew as a concrete failure mode (not just 'we need consistency'), explaining point-in-time joins for avoiding data leakage, and knowing the offline/online store duality.",
+    "common_questions": [
+      "What is training-serving skew and how does a feature store prevent it?",
+      "What is a point-in-time join and why is it necessary for training data generation?",
+      "How would you architect a feature store that supports both batch and real-time feature computation?"
+    ],
+    "gotchas": [
+      "Point-in-time joins are expensive and often skipped. Teams that skip them inflate their offline metrics (model appears to perform well in evaluation) but suffer unexplained degradation in production. This is one of the most common and costly ML engineering mistakes.",
+      "The online store is often a bottleneck at serving time. Feature lookups for a single prediction may require joining features from 5 different entity types (user, item, user-item pair, session, context) — that is 5 cache or KV store lookups on the critical path. Pre-join or pre-compute composite features when latency SLOs are tight."
+    ]
+  },
+  "vector-search-ann": {
+    "gist": "Vector search finds the items in a large corpus whose embeddings are closest to a query embedding. Exact nearest-neighbor search is O(N·d) — infeasible at millions of vectors. Approximate Nearest Neighbor (ANN) algorithms sacrifice a small amount of recall for orders-of-magnitude speed gains via indexing structures that prune the search space.",
+    "key_concepts": [
+      "HNSW (Hierarchical Navigable Small World): builds a multi-layer graph where each node is connected to nearby nodes. Queries navigate from coarse to fine layers in sub-millisecond time. Achieves very high recall (>95%) at low query latency. Requires the entire graph to fit in RAM — memory-intensive.",
+      "IVF (Inverted File Index): clusters vectors into K centroids using k-means. At query time, search only the closest M centroids. Recall depends on M — more centroids probed = higher recall, higher latency. Supports disk-resident indexes.",
+      "Product Quantization (PQ): compresses each vector by splitting it into M sub-vectors and quantizing each to the nearest centroid in a learned codebook. 32x compression is typical. Used with IVF (IVF+PQ) to enable billion-scale search in constrained memory.",
+      "Recall vs latency tradeoff: tuning the beam width in HNSW or the number of probed centroids in IVF dials between recall and latency. Different applications need different thresholds (recommendation systems tolerate lower recall than medical search).",
+      "Re-ranking: retrieve top-K ANN candidates and then re-rank with exact distances or a more expensive cross-encoder model. ANN gives candidates; re-ranking gives precision for high-stakes queries.",
+      "Embedding dimensions: common sizes are 384d (MiniLM), 768d (BERT), 1536d (OpenAI text-embedding-ada-002). Higher dimensions improve quality but linearly increase memory and compute cost."
+    ],
+    "interview_angle": "Vector search is now a building block in RAG, recommendation systems, and semantic search. The signal is knowing HNSW vs IVF tradeoffs (RAM vs disk-resident, latency vs throughput), explaining what recall means in this context, and understanding when to use re-ranking.",
+    "common_questions": [
+      "How would you design a semantic search system for 100 million documents?",
+      "What is the difference between HNSW and IVF, and when would you choose one over the other?",
+      "How does product quantization enable searching billions of vectors in limited memory?"
+    ],
+    "gotchas": [
+      "ANN recall is not the same as search relevance. An index with 95% recall finds 95% of true nearest neighbors — but if your embedding model is poor, 100% recall over bad embeddings still returns bad results. Embedding quality dominates recall rate as the practical bottleneck.",
+      "HNSW graph construction is slow and the graph must fit in RAM. A 100M × 768d vector index with HNSW requires hundreds of gigabytes of RAM for vectors plus graph edges. Production deployments use IVF+PQ for memory-constrained environments and accept the recall tradeoff."
+    ]
+  },
+  "llm-serving": {
+    "gist": "LLM inference is memory-bound, not compute-bound. The KV cache — which stores attention keys and values for every generated token — is the dominant GPU memory consumer and grows linearly with sequence length. PagedAttention (vLLM) manages the KV cache in virtual-memory-style pages, enabling larger effective batch sizes. Continuous batching interleaves new requests mid-generation to keep GPU utilization high.",
+    "key_concepts": [
+      "Autoregressive generation: LLMs generate one token at a time. Each new token requires running a forward pass through the entire model, attending over all previous tokens' KV cache entries. Generation of a 1000-token response requires 1000 forward passes.",
+      "KV cache: during generation, the attention keys and values for each layer and each past token are cached to avoid recomputation. For a 70B parameter model with 80 layers and sequence length 4096, the KV cache per request is gigabytes — the primary limit on batch size.",
+      "PagedAttention (vLLM): manages KV cache in non-contiguous pages (like OS virtual memory pages), eliminating fragmentation. Pre-vLLM, each request reserved a contiguous block of GPU memory for its maximum sequence length, wasting memory for shorter sequences. PagedAttention improved throughput 2-4x on the same hardware.",
+      "Continuous batching (iteration-level batching): instead of waiting for a whole batch of requests to finish before starting new ones, insert new requests into the batch as soon as a slot opens (when a previous request finishes). Keeps GPU utilization near 100% even with variable-length requests.",
+      "Prefill vs decode phases: prefill processes the entire prompt in one forward pass (highly parallelizable, GPU-compute-bound). Decode generates tokens one at a time (memory-bandwidth-bound). Separating these phases onto different hardware (prefill farms + decode farms) optimizes each independently.",
+      "Quantization for serving: quantizing weights from fp16 to int8 or int4 halves or quarters memory consumption, allowing larger batches or longer sequences. AWQ and GPTQ are popular weight-only quantization methods that preserve model quality better than naive quantization."
+    ],
+    "interview_angle": "LLM serving design is a growing interview topic at AI-first companies. The signal is understanding the memory bottleneck (KV cache, not model weights), knowing why continuous batching matters (GPU utilization during variable-length generation), and being able to explain the prefill/decode phase split.",
+    "common_questions": [
+      "What limits the throughput of an LLM serving system and how does vLLM address it?",
+      "What is the difference between the prefill and decode phases of LLM inference?",
+      "How does continuous batching differ from static batching for LLM serving?"
+    ],
+    "gotchas": [
+      "Model weights are not the primary memory bottleneck during serving — the KV cache is. A 7B parameter model in fp16 takes ~14 GB for weights, but at batch size 32 and sequence length 4096, the KV cache can require more GPU memory than the weights themselves. Serving engineers focus on KV cache management, not weight storage.",
+      "Increasing batch size improves GPU throughput but increases latency for every request in the batch — the first request waits for the last to start. For latency-sensitive applications (chatbots), there is a fundamental tension between throughput optimization and p99 latency. Continuous batching helps, but at some batch size, queuing delay dominates."
+    ]
+  },
+  "rag": {
+    "gist": "Retrieval-Augmented Generation (RAG) grounds LLM outputs in retrieved context from a knowledge base. Instead of relying solely on the model's training-time knowledge (which is static and can hallucinate), RAG encodes the query as an embedding, retrieves semantically similar document chunks via ANN search, and prepends them to the LLM prompt as context. The model then generates a grounded answer based on the retrieved evidence.",
+    "key_concepts": [
+      "RAG pipeline: Document ingestion → chunk → embed → store in vector DB. At query time: embed query → ANN search → retrieve top-K chunks → prepend to prompt → LLM generates answer.",
+      "Chunking strategy: documents are split into overlapping chunks (typically 256-512 tokens with 50-token overlap). Chunk size is a critical parameter — too small loses context; too large exceeds the model's context window or dilutes relevance.",
+      "Retrieval recall: the bottleneck in most RAG systems. If the right chunks are not in the top-K retrieved, the model cannot generate a correct answer regardless of its capability. Improving retrieval quality (better embeddings, hybrid search, re-ranking) has more impact than model quality in most deployments.",
+      "Hybrid search: combine dense retrieval (ANN over embeddings, for semantic match) with sparse retrieval (BM25 keyword search, for exact term match). Reciprocal rank fusion (RRF) merges the two ranked lists. Outperforms either alone for factual queries.",
+      "Re-ranking: after retrieving top-K chunks, use a cross-encoder model to re-score each (query, chunk) pair for relevance. Cross-encoders are much more accurate than bi-encoders but too slow for full corpus search — combining ANN retrieval with cross-encoder re-ranking is the industry standard.",
+      "Failure modes: retrieval recall failure (right chunks not retrieved), context window overflow (too many chunks exceed the model's limit), multi-hop questions (the answer requires chaining multiple documents), and answer hallucination (model ignores retrieved context and generates from training data anyway)."
+    ],
+    "interview_angle": "RAG is the standard architecture for building knowledge-grounded LLM applications. The signal is knowing retrieval quality (not generation quality) is the primary bottleneck, explaining chunking tradeoffs, and proposing hybrid search + re-ranking for production quality.",
+    "common_questions": [
+      "How would you design a RAG system for a company's internal documentation chatbot?",
+      "How do you handle multi-hop questions that require combining information from multiple documents?",
+      "What is the difference between dense retrieval and sparse retrieval, and why does combining them help?"
+    ],
+    "gotchas": [
+      "Naïve RAG retrieves based on embedding similarity to the raw question — but the question may be ambiguous or require background knowledge to formulate correctly. HyDE (Hypothetical Document Embeddings) generates a hypothetical answer first and retrieves based on that, dramatically improving recall for cases where the question's phrasing differs from the document's phrasing.",
+      "Context window stuffing (sending all retrieved chunks) hurts quality. Longer context causes the LLM to 'lose' information in the middle of the context (the 'lost in the middle' paper). Retrieve more than you send, re-rank aggressively, and send only the top 3-5 chunks — quality is usually better than sending 20 mediocre chunks."
+    ]
+  }
+}

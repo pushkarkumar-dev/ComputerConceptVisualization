@@ -1,0 +1,906 @@
+[
+  {
+    "id": "raft-consensus",
+    "title": "RAFT Consensus Algorithm",
+    "topic": "consensus",
+    "tags": ["distributed-systems", "leader-election", "replication", "consensus"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "interactive",
+    "difficulty": 4,
+    "takeaway": "Leader-based consensus where understandability is the explicit design goal. Safety comes from log matching and election restriction — a candidate can only win if its log is at least as up-to-date as any majority. Compare to Paxos: same guarantees, radically different decomposition.",
+    "sources": [
+      { "label": "raft.github.io — interactive visualization (canonical)", "url": "https://raft.github.io/", "kind": "interactive" },
+      { "label": "In Search of an Understandable Consensus Algorithm (Ongaro, Ousterhout)", "url": "https://raft.github.io/raft.pdf", "kind": "paper" }
+    ],
+    "added": "2026-05-09",
+    "internal_lab": "lab/raft/index.html"
+  },
+  {
+    "id": "paxos-made-simple",
+    "title": "Paxos Made Simple",
+    "topic": "consensus",
+    "tags": ["distributed-systems", "consensus", "leader-election"],
+    "rounds": ["deep-dive"],
+    "type": "paper",
+    "difficulty": 5,
+    "takeaway": "Single-Decree Paxos guarantees safety (only one value chosen) via two phases: prepare/promise and accept/accepted. Multi-Paxos extends this with a persistent leader to skip Phase 1. Paxos Made Live (Google 2007) shows the chasm between the algorithm and a production implementation.",
+    "sources": [
+      { "label": "Paxos Made Simple — Lamport (2001)", "url": "https://lamport.azurewebsites.net/pubs/paxos-simple.pdf", "kind": "paper" },
+      { "label": "Paxos Made Live — Google (2007)", "url": "https://dl.acm.org/doi/10.1145/1281100.1281103", "kind": "paper" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "crdt",
+    "title": "CRDTs: Conflict-Free Replicated Data Types",
+    "topic": "replication",
+    "tags": ["distributed-systems", "eventual-consistency", "collaboration"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "talk",
+    "difficulty": 4,
+    "takeaway": "CRDTs guarantee eventual consistency without coordination by designing merge functions that are commutative, associative, and idempotent. State-based (CvRDT) sends full state; operation-based (CmRDT) sends deltas. Real-world: Riak, Redis CRDT types, Automerge for collaborative editing.",
+    "sources": [
+      { "label": "CRDTs: The Hard Parts — Martin Kleppmann (Strange Loop 2020)", "url": "https://www.youtube.com/watch?v=x7drE24geUw", "kind": "talk" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "vector-clocks",
+    "title": "Vector Clocks & Lamport Timestamps",
+    "topic": "replication",
+    "tags": ["distributed-systems", "causality", "ordering"],
+    "rounds": ["deep-dive"],
+    "type": "paper",
+    "difficulty": 3,
+    "takeaway": "Lamport timestamps give a partial order consistent with causality — if A happens-before B, then L(A) < L(B). Vector clocks extend this to detect concurrent events: VC(A) < VC(B) iff A causally precedes B. Version vectors are a variant for tracking replica divergence.",
+    "sources": [
+      { "label": "Time, Clocks, and the Ordering of Events — Lamport (1978)", "url": "https://lamport.azurewebsites.net/pubs/time-clocks.pdf", "kind": "paper" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "linearizability-vs-serializability",
+    "title": "Linearizability vs Serializability",
+    "topic": "replication",
+    "tags": ["distributed-systems", "consistency", "transactions"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "blog",
+    "difficulty": 4,
+    "takeaway": "Linearizability is a single-object, real-time ordering guarantee (each operation appears instantaneous). Serializability is a multi-object transaction guarantee (equivalent to some serial order). They are orthogonal — a system can have one, both, or neither. Strict serializability = both together.",
+    "sources": [
+      { "label": "Linearizability versus Serializability — Peter Bailis", "url": "http://www.bailis.org/blog/linearizability-versus-serializability/", "kind": "blog" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "lsm-trees",
+    "title": "LSM Trees",
+    "topic": "storage",
+    "tags": ["storage-engines", "write-optimization", "compaction"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "mixed",
+    "difficulty": 4,
+    "takeaway": "LSM (Log-Structured Merge) trees buffer writes in a memtable, flush to immutable SSTables, and merge in background compaction. Write amplification is the cost of compaction; read amplification is the cost of checking multiple levels. Bloom filters per SSTable reduce unnecessary disk reads.",
+    "sources": [
+      { "label": "DDIA Chapter 3 — Storage and Retrieval", "url": "https://dataintensive.net/", "kind": "book" },
+      { "label": "RocksDB Wiki — Compaction", "url": "https://github.com/facebook/rocksdb/wiki/Compaction", "kind": "code" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "write-amplification",
+    "title": "Write Amplification in Storage Engines",
+    "topic": "storage",
+    "tags": ["storage-engines", "performance", "ssd"],
+    "rounds": ["deep-dive"],
+    "type": "blog",
+    "difficulty": 4,
+    "takeaway": "Write amplification (WA) = bytes written to storage / bytes of logical data written. LSM compaction can cause WA of 10–30x; B-trees have lower WA but higher read amp. On SSDs, WA degrades flash longevity. The RUM conjecture states you can't optimize reads, updates, and memory simultaneously.",
+    "sources": [
+      { "label": "RocksDB Tuning Guide", "url": "https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide", "kind": "code" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "quic-handshake",
+    "title": "QUIC Handshake & HTTP/3",
+    "topic": "networking",
+    "tags": ["protocols", "tls", "latency", "udp"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "mixed",
+    "difficulty": 4,
+    "takeaway": "QUIC runs over UDP and integrates TLS 1.3 directly, enabling 1-RTT handshakes (0-RTT on resumption). It eliminates head-of-line blocking per-stream (unlike TCP), supports connection migration (IP change without reconnecting), and removes the kernel-bypass need for fast iteration on the protocol.",
+    "sources": [
+      { "label": "The Road to QUIC — Cloudflare Blog", "url": "https://blog.cloudflare.com/the-road-to-quic/", "kind": "blog" },
+      { "label": "RFC 9000 — QUIC: A UDP-Based Multiplexed and Secure Transport", "url": "https://www.rfc-editor.org/rfc/rfc9000", "kind": "rfc" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "tcp-congestion-control",
+    "title": "TCP Congestion Control",
+    "topic": "networking",
+    "tags": ["protocols", "tcp", "performance", "networking"],
+    "rounds": ["deep-dive"],
+    "type": "mixed",
+    "difficulty": 4,
+    "takeaway": "TCP Reno/CUBIC use AIMD: additive increase until loss, multiplicative decrease on loss. BBR is model-based — it estimates bottleneck bandwidth and RTprop, then paces to match, avoiding the buffer-filling that CUBIC causes. BBR is now dominant in datacenters and CDNs.",
+    "sources": [
+      { "label": "Van Jacobson Congestion Avoidance and Control (1988)", "url": "https://dl.acm.org/doi/10.1145/52324.52356", "kind": "paper" },
+      { "label": "BBR: Congestion-Based Congestion Control — Google (2016)", "url": "https://dl.acm.org/doi/10.1145/3012426.3022184", "kind": "paper" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "bufferbloat",
+    "title": "Bufferbloat",
+    "topic": "networking",
+    "tags": ["tcp", "latency", "queueing", "networking"],
+    "rounds": ["deep-dive"],
+    "type": "blog",
+    "difficulty": 3,
+    "takeaway": "Large buffers in network devices cause massive queuing delay without reducing throughput — latency bloats while bandwidth stays constant. CoDel (Controlled Delay) and FQ-CoDel attack this by measuring sojourn time rather than queue length, dropping packets only when delay exceeds a target.",
+    "sources": [
+      { "label": "Bufferbloat: Dark Buffers in the Internet — Jim Gettys, ACM Queue 2011", "url": "https://queue.acm.org/detail.cfm?id=2071893", "kind": "blog" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "mesi-cache-coherence",
+    "title": "MESI Cache Coherence Protocol",
+    "topic": "caching",
+    "tags": ["hardware", "cpu", "cache", "memory-model"],
+    "rounds": ["deep-dive"],
+    "type": "blog",
+    "difficulty": 5,
+    "takeaway": "MESI tracks each cache line as Modified, Exclusive, Shared, or Invalid. On a write, the writing core must invalidate other copies (write-invalidate protocol). False sharing occurs when two threads write to different variables on the same cache line — padding to cache-line boundaries fixes it.",
+    "sources": [
+      { "label": "Memory Barriers: A Hardware View for Software Hackers — Paul McKenney", "url": "https://www.kernel.org/doc/Documentation/memory-barriers.txt", "kind": "blog" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "memory-ordering",
+    "title": "Memory Ordering & Happens-Before",
+    "topic": "concurrency",
+    "tags": ["concurrency", "memory-model", "cpu", "compiler"],
+    "rounds": ["deep-dive"],
+    "type": "blog",
+    "difficulty": 5,
+    "takeaway": "CPUs and compilers reorder instructions for performance. The happens-before relation (Lamport) defines what one thread is guaranteed to see from another. x86 uses TSO (total store order — stores are globally ordered). ARM is weakly ordered. C++ acquire/release semantics establish happens-before edges across threads.",
+    "sources": [
+      { "label": "Preshing on Programming — Memory Ordering Series", "url": "https://preshing.com/20120625/memory-ordering-at-compile-time/", "kind": "blog" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "amdahls-law",
+    "title": "Amdahl's Law",
+    "topic": "capacity",
+    "tags": ["performance", "parallelism", "scalability"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "mixed",
+    "difficulty": 2,
+    "takeaway": "Speedup is bounded by the sequential fraction: S = 1 / (1-p + p/n). Even with infinite CPUs, a 5% sequential fraction caps speedup at 20x. The trap: optimizing the parallel part when the sequential part dominates. Gustafson's Law rebuts this for weak scaling (problem grows with hardware).",
+    "sources": [
+      { "label": "Systems Performance — Brendan Gregg, Chapter 2", "url": "https://www.brendangregg.com/systems-performance-2nd-edition-book.html", "kind": "book" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "littles-law",
+    "title": "Little's Law",
+    "topic": "capacity",
+    "tags": ["queueing", "throughput", "latency", "capacity-planning"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "blog",
+    "difficulty": 2,
+    "takeaway": "L = λW: average items in a system equals arrival rate times average time in system. This holds for any stable system regardless of distribution. Corollary: at fixed throughput, halving latency halves queue depth. Critical for reasoning about connection pools, thread pools, and request queues.",
+    "sources": [
+      { "label": "Little's Law — original paper (1961)", "url": "https://dl.acm.org/doi/10.1145/3544497.3544498", "kind": "paper" },
+      { "label": "Systems Performance — Brendan Gregg", "url": "https://www.brendangregg.com/systems-performance-2nd-edition-book.html", "kind": "book" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "universal-scalability-law",
+    "title": "Universal Scalability Law (Gunther)",
+    "topic": "capacity",
+    "tags": ["performance", "scalability", "queueing", "concurrency"],
+    "rounds": ["deep-dive"],
+    "type": "blog",
+    "difficulty": 4,
+    "takeaway": "USL extends Amdahl by adding a coherence penalty term (retrograde throughput). Throughput = N / (1 + α(N-1) + βN(N-1)). α = contention (serialization), β = coherence (coordination). When β > 0, throughput eventually peaks and then falls. This is why distributed locks and global counters destroy scalability.",
+    "sources": [
+      { "label": "Guerrilla Capacity Planning — Neil Gunther", "url": "https://www.perfdynamics.com/Manifesto/USLscalability.html", "kind": "blog" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "circuit-breaker",
+    "title": "Circuit Breaker Pattern",
+    "topic": "reliability",
+    "tags": ["resilience", "microservices", "failure-handling"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 2,
+    "takeaway": "A circuit breaker wraps calls to a dependency and tracks failure rate. After a threshold it 'opens' — fast-failing subsequent calls without hitting the dependency. After a timeout it 'half-opens' to probe recovery. Prevents cascading failure when a dependency degrades. Hystrix popularized this; now native in most service meshes.",
+    "sources": [
+      { "label": "Circuit Breaker — Martin Fowler", "url": "https://martinfowler.com/bliki/CircuitBreaker.html", "kind": "blog" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "exponential-backoff-jitter",
+    "title": "Exponential Backoff with Jitter",
+    "topic": "reliability",
+    "tags": ["resilience", "retries", "distributed-systems"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 2,
+    "takeaway": "Naïve retries after failure cause synchronized retry storms. Exponential backoff spaces retries geometrically. Full jitter (random in [0, cap]) distributes load across the retry window better than decorrelated jitter for most cases. Always set a max retry count and a max backoff cap.",
+    "sources": [
+      { "label": "Exponential Backoff And Jitter — AWS Architecture Blog", "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/", "kind": "blog" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "ddia",
+    "title": "Designing Data-Intensive Applications (DDIA)",
+    "topic": "data-systems",
+    "tags": ["distributed-systems", "storage", "streaming", "transactions"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "book",
+    "difficulty": 3,
+    "takeaway": "The canonical staff-level systems book. Part I: reliability, scalability, maintainability. Part II: data models, storage engines, encoding. Part III: distributed data, replication, partitioning, transactions, consistency. Read all 12 chapters; card each key idea separately.",
+    "sources": [
+      { "label": "Designing Data-Intensive Applications — Martin Kleppmann (O'Reilly)", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "rag",
+    "title": "Retrieval-Augmented Generation (RAG)",
+    "topic": "ml-systems",
+    "tags": ["llm", "retrieval", "embeddings", "vector-search"],
+    "rounds": ["system-design"],
+    "type": "mixed",
+    "difficulty": 3,
+    "takeaway": "RAG grounds LLM generations in retrieved context: encode query → retrieve top-k chunks (ANN search over embeddings) → prepend to LLM prompt. Key failure modes: retrieval recall (wrong chunks), reranking quality, context window overflow. Naive RAG degrades on multi-hop questions — query decomposition or HyDE help.",
+    "sources": [
+      { "label": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks — Lewis et al. (2020)", "url": "https://arxiv.org/abs/2005.11401", "kind": "paper" }
+    ],
+    "added": "2026-05-09"
+  },
+  {
+    "id": "leader-follower-model",
+    "title": "Leader/Follower Replication Model",
+    "topic": "consensus",
+    "tags": ["distributed-systems", "replication", "leader-election"],
+    "rounds": ["system-design"],
+    "type": "book",
+    "difficulty": 2,
+    "sources": [
+      { "label": "DDIA Chapter 5 — Replication", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "takeaway": "All writes go to a single leader, which replicates to followers; reads can be served from followers at the cost of replication lag. The core tradeoff: routing reads to followers improves throughput and latency but sacrifices read-your-writes consistency, requiring the application to decide which guarantee matters more.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "distributed-locks",
+    "title": "Distributed Locks",
+    "topic": "consensus",
+    "tags": ["distributed-systems", "synchronization", "correctness"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "blog",
+    "difficulty": 3,
+    "sources": [
+      { "label": "How to do distributed locking — Martin Kleppmann", "url": "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html", "kind": "blog" }
+    ],
+    "takeaway": "Distributed locks are treacherous because clock skew, GC pauses, and network delays can cause a process to believe it still holds a lock it has already lost to expiry. Without fencing tokens — monotonically increasing numbers checked by the resource server — a stale lock holder can silently corrupt shared state.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "two-phase-commit",
+    "title": "Two-Phase Commit (2PC)",
+    "topic": "consensus",
+    "tags": ["distributed-systems", "transactions", "atomicity"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "book",
+    "difficulty": 3,
+    "sources": [
+      { "label": "DDIA Chapter 9 — Consistency and Consensus", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "takeaway": "2PC guarantees atomic commits across nodes: a coordinator sends Prepare, waits for all votes, then commits or aborts. The fatal flaw is the coordinator is a single point of failure — if it crashes after participants vote Yes but before sending Commit, participants block indefinitely holding locks. Three-phase commit reduces blocking but cannot fully eliminate it in an asynchronous network.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "sync-async-replication",
+    "title": "Synchronous vs Asynchronous Replication",
+    "topic": "replication",
+    "tags": ["distributed-systems", "replication", "durability", "latency"],
+    "rounds": ["system-design"],
+    "type": "book",
+    "difficulty": 2,
+    "sources": [
+      { "label": "DDIA Chapter 5 — Replication", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "takeaway": "Synchronous replication guarantees zero data loss on failover because the leader waits for replica acknowledgement before confirming the write — but one slow or unavailable replica stalls every write. Asynchronous replication keeps write latency low and availability high, but acknowledged writes can be lost if the leader crashes before replication completes.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "eventual-consistency",
+    "title": "Eventual Consistency",
+    "topic": "replication",
+    "tags": ["distributed-systems", "consistency", "availability"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 2,
+    "sources": [
+      { "label": "Eventually Consistent — Werner Vogels, ACM Queue 2008", "url": "https://dl.acm.org/doi/10.1145/1435417.1435432", "kind": "blog" }
+    ],
+    "takeaway": "Eventual consistency only guarantees convergence if writes stop — it says nothing about how long convergence takes or what stale values are visible in the interim. It is not a single model: read-your-writes, monotonic reads, and causal consistency are progressively stronger guarantees, all sitting below linearizability on the consistency spectrum.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "read-your-writes",
+    "title": "Read-Your-Writes Consistency",
+    "topic": "replication",
+    "tags": ["distributed-systems", "consistency", "sessions"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "book",
+    "difficulty": 2,
+    "sources": [
+      { "label": "DDIA Chapter 5 — Replication", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "takeaway": "Read-your-writes guarantees that after you write a value, your own subsequent reads will always reflect that write — but it says nothing about what other clients see. With leader-follower replication the simplest implementation routes all reads for a given user to the leader, which defeats much of the benefit of having followers in the first place.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "cap-pacelc",
+    "title": "CAP Theorem & PACELC",
+    "topic": "replication",
+    "tags": ["distributed-systems", "consistency", "availability", "partition-tolerance"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 3,
+    "sources": [
+      { "label": "Please stop calling databases CP or AP — Martin Kleppmann", "url": "https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html", "kind": "blog" },
+      { "label": "Consistency Tradeoffs in Modern Distributed Database System Design — Abadi 2012", "url": "https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf", "kind": "paper" }
+    ],
+    "takeaway": "CAP captures a crisis-time choice: during a partition, pick consistency or availability. PACELC is more useful for everyday design — even without a partition (E), you must trade latency (L) for consistency (C). Most production systems are EL/PC: they tolerate higher latency to stay consistent under partition, and sacrifice some latency for consistency in the normal case.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "b-tree-fundamentals",
+    "title": "B-Tree Fundamentals",
+    "topic": "storage",
+    "tags": ["storage-engines", "indexes", "disk-io"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "book",
+    "difficulty": 3,
+    "sources": [
+      { "label": "DDIA Chapter 3 — Storage and Retrieval", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "takeaway": "B-trees store sorted key-value pairs in fixed-size pages (typically 4-16 KB) and update in-place, keeping height at O(log N) even for billions of keys because each page holds hundreds of child pointers. In practice, database indexes use B+ trees where all values live in leaves linked together, making range scans a sequential read rather than a tree traversal.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "wal",
+    "title": "Write-Ahead Log (WAL)",
+    "topic": "storage",
+    "tags": ["storage-engines", "crash-recovery", "durability"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "DDIA Chapter 3 — Storage and Retrieval", "url": "https://dataintensive.net/", "kind": "book" },
+      { "label": "PostgreSQL WAL — official docs", "url": "https://www.postgresql.org/docs/current/wal-intro.html", "kind": "blog" }
+    ],
+    "takeaway": "WAL is the universal crash-recovery pattern: append every change to a sequential log before touching data pages, then replay from the last checkpoint after a crash. Sequential log writes are cheap; random page writes are expensive — WAL trades write amplification for crash safety, and also enables replication by shipping log segments to replicas.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "acid",
+    "title": "ACID Properties",
+    "topic": "storage",
+    "tags": ["transactions", "databases", "consistency"],
+    "rounds": ["system-design"],
+    "type": "book",
+    "difficulty": 2,
+    "sources": [
+      { "label": "DDIA Chapter 7 — Transactions", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "takeaway": "Atomicity (all-or-nothing writes), Isolation (concurrent transactions don't see each other's partial state), and Durability (committed data survives crashes) are genuine database guarantees — Consistency is the odd one out, because it means application invariants hold, which is mostly the application's responsibility, not the database's.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "mvcc",
+    "title": "MVCC — Multi-Version Concurrency Control",
+    "topic": "storage",
+    "tags": ["storage-engines", "transactions", "concurrency", "snapshot-isolation"],
+    "rounds": ["deep-dive"],
+    "type": "mixed",
+    "difficulty": 4,
+    "sources": [
+      { "label": "DDIA Chapter 7 — Transactions", "url": "https://dataintensive.net/", "kind": "book" },
+      { "label": "PostgreSQL MVCC docs", "url": "https://www.postgresql.org/docs/current/mvcc-intro.html", "kind": "blog" }
+    ],
+    "takeaway": "MVCC keeps multiple versions of each row tagged with transaction IDs so readers get a consistent snapshot without blocking writers, and writers don't block readers. The operational cost is vacuum: old row versions accumulate until a background process removes them, and neglected vacuuming causes table bloat that can degrade read performance significantly.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "bloom-filters",
+    "title": "Bloom Filters",
+    "topic": "storage",
+    "tags": ["probabilistic-data-structures", "storage-engines", "false-positives"],
+    "rounds": ["deep-dive"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "DDIA Chapter 3 — Storage and Retrieval", "url": "https://dataintensive.net/", "kind": "book" },
+      { "label": "Less Hashing, Same Performance — Kirsch & Mitzenmacher 2006", "url": "https://www.eecs.harvard.edu/~michaelm/postscripts/rsa2008.pdf", "kind": "paper" }
+    ],
+    "takeaway": "A Bloom filter has no false negatives — if it says a key is absent, it definitely is — but admits tunable false positives. LSM-tree engines attach one per SSTable so a read can skip files that definitely lack the key, eliminating most unnecessary disk I/O. The memory cost is tiny: roughly 10 bits per element achieves a 1% false positive rate.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "tls-handshake",
+    "title": "TLS Handshake",
+    "topic": "networking",
+    "tags": ["protocols", "security", "cryptography", "latency"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 3,
+    "sources": [
+      { "label": "What happens in a TLS handshake? — Cloudflare", "url": "https://www.cloudflare.com/learning/ssl/what-happens-in-a-tls-handshake/", "kind": "blog" }
+    ],
+    "takeaway": "TLS 1.3 cuts the handshake to 1 RTT (down from 2 RTT in 1.2) by combining key exchange and cipher negotiation in the first message flight; 0-RTT resumption lets clients send application data immediately, at the cost of replay attack risk. The client authenticates the server by verifying its certificate chain up to a trusted CA — mTLS requires the server to verify the client cert as well.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "dns",
+    "title": "DNS — Domain Name System",
+    "topic": "networking",
+    "tags": ["protocols", "infrastructure", "caching"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 2,
+    "sources": [
+      { "label": "How DNS Works — Julia Evans (Wizard Zines)", "url": "https://wizardzines.com/zines/dns/", "kind": "blog" },
+      { "label": "RFC 1034 — Domain Names: Concepts and Facilities", "url": "https://www.rfc-editor.org/rfc/rfc1034", "kind": "rfc" }
+    ],
+    "takeaway": "DNS resolves names through a delegation chain — root servers to TLD servers to authoritative servers — and every answer is cached for its TTL. The practical gotcha: TTL caching means DNS changes propagate slowly and resolvers don't always honor TTLs faithfully, which is why 'DNS is always the problem' is a running joke with a real basis.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "http2-multiplexing",
+    "title": "HTTP/2 Multiplexing",
+    "topic": "networking",
+    "tags": ["protocols", "http", "performance", "head-of-line-blocking"],
+    "rounds": ["system-design"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "HTTP/2 — RFC 7540", "url": "https://www.rfc-editor.org/rfc/rfc7540", "kind": "rfc" },
+      { "label": "HTTP/2 is here, let's optimize — Ilya Grigorik", "url": "https://developers.google.com/web/fundamentals/performance/http2", "kind": "blog" }
+    ],
+    "takeaway": "HTTP/2 multiplexes multiple streams over one TCP connection, eliminating the per-request head-of-line blocking of HTTP/1.1 at the application layer — but a single lost TCP packet still stalls every stream because TCP itself is ordered. QUIC/HTTP3 solves that remaining HOL problem by moving to UDP with per-stream loss recovery.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "load-balancing",
+    "title": "Load Balancing — L4 vs L7",
+    "topic": "networking",
+    "tags": ["infrastructure", "availability", "distributed-systems"],
+    "rounds": ["system-design"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "Maglev: A Fast and Reliable Software Network Load Balancer — Google 2016", "url": "https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/", "kind": "paper" },
+      { "label": "NGINX load balancing docs", "url": "https://docs.nginx.com/nginx/admin-guide/load-balancer/http-load-balancer/", "kind": "blog" }
+    ],
+    "takeaway": "L4 load balancers forward packets using only IP and port — very fast but blind to request content. L7 load balancers parse HTTP and can route by URL path, headers, or cookies, enabling sticky sessions, A/B testing, and canary deployments. Consistent hashing is preferred for session-sticky backends because adding or removing a node only remaps a fraction of keys rather than scrambling the whole assignment.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "nagle-algorithm",
+    "title": "Nagle's Algorithm & Delayed ACK",
+    "topic": "networking",
+    "tags": ["tcp", "latency", "protocols", "performance"],
+    "rounds": ["deep-dive"],
+    "type": "blog",
+    "difficulty": 3,
+    "sources": [
+      { "label": "TCP/IP Illustrated Vol 1 — Stevens", "url": "https://www.oreilly.com/library/view/tcpip-illustrated-volume/9780132808200/", "kind": "book" }
+    ],
+    "takeaway": "Nagle's algorithm holds a small write until outstanding data is acknowledged, while Delayed ACK holds the acknowledgement for up to 200 ms hoping to piggyback a reply — together they deadlock: Nagle waits for the ACK that Delayed ACK is sitting on, producing a 200 ms latency spike on small writes. The fix is TCP_NODELAY, which disables Nagle and is standard in latency-sensitive applications.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "cache-write-strategies",
+    "title": "Cache Write Strategies",
+    "topic": "caching",
+    "tags": ["caching", "consistency", "write-through", "write-back"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 2,
+    "sources": [
+      { "label": "AWS Caching Best Practices", "url": "https://aws.amazon.com/caching/best-practices/", "kind": "blog" }
+    ],
+    "takeaway": "Write-through keeps cache and database in sync on every write but doubles write latency; write-back (write-behind) updates the cache immediately and flushes the database asynchronously for lower latency, at the risk of losing data if the cache fails before flushing. Write-around skips the cache entirely on writes, which is correct for one-time large writes but guarantees a cache miss on the next read.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "cache-stampede",
+    "title": "Cache Stampede / Thundering Herd",
+    "topic": "caching",
+    "tags": ["caching", "availability", "performance", "resilience"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 3,
+    "sources": [
+      { "label": "Cache stampede — Wikipedia + Redis patterns", "url": "https://redis.io/glossary/cache-stampede/", "kind": "blog" }
+    ],
+    "takeaway": "When a popular cache key expires, every concurrent request misses simultaneously and hammers the database — the stampede. The simplest mitigation is stale-while-revalidate: serve the expired value immediately and refresh asynchronously in the background. For tighter consistency, probabilistic early expiration begins refreshing before the TTL expires with increasing probability, so the cache never actually goes cold.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "lru-lfu-arc",
+    "title": "Cache Eviction Policies — LRU, LFU, ARC",
+    "topic": "caching",
+    "tags": ["caching", "algorithms", "performance"],
+    "rounds": ["deep-dive"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "ARC: A Self-Tuning, Low Overhead Replacement Cache — Megiddo & Modha, FAST 2003", "url": "https://www.usenix.org/conference/fast-03/arc-self-tuning-low-overhead-replacement-cache", "kind": "paper" }
+    ],
+    "takeaway": "LRU excels at temporal locality but is destroyed by sequential scans that evict the entire working set. LFU protects frequently accessed items but is slow to adapt when access patterns shift. ARC automatically balances recency and frequency by tracking ghost entries of recently evicted items and adjusting its internal split dynamically — it self-tunes without requiring manual configuration.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "cdn-architecture",
+    "title": "CDN Architecture",
+    "topic": "caching",
+    "tags": ["caching", "distributed-systems", "infrastructure", "latency"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 3,
+    "sources": [
+      { "label": "How CDNs work — Cloudflare Learning", "url": "https://www.cloudflare.com/learning/cdn/what-is-a-cdn/", "kind": "blog" }
+    ],
+    "takeaway": "CDNs cache content at edge PoPs near users; cache key design is critical — include only dimensions that affect the response (URL, Accept-Encoding) and exclude user-specific headers. Origin shielding funnels all edge-node cache misses through a single regional shield node, collapsing what would be thousands of origin requests into one. Surrogate keys allow atomically purging all edge copies of a logical resource without knowing every URL.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "hot-key-problem",
+    "title": "Hot Key Problem",
+    "topic": "caching",
+    "tags": ["caching", "distributed-systems", "performance", "scalability"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "blog",
+    "difficulty": 3,
+    "sources": [
+      { "label": "Caching challenges — Redis hot key patterns", "url": "https://redis.io/blog/red-hot-cache-hot-keys/", "kind": "blog" }
+    ],
+    "takeaway": "A hot key concentrates traffic on the single shard it hashes to, overwhelming that node while others sit idle. The most effective fixes are local in-process caches on application servers (which eliminate the network hop entirely for the hottest data) and key sharding with a random suffix to spread the key across multiple cache nodes, accepting slightly stale aggregation across shards as the tradeoff.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "deadlock",
+    "title": "Deadlock",
+    "topic": "concurrency",
+    "tags": ["concurrency", "operating-systems", "synchronization"],
+    "rounds": ["coding", "deep-dive"],
+    "type": "book",
+    "difficulty": 2,
+    "sources": [
+      { "label": "Operating Systems: Three Easy Pieces — Concurrency chapters", "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/", "kind": "book" }
+    ],
+    "takeaway": "Deadlock requires all four conditions at once: mutual exclusion, hold-and-wait, no preemption, and circular wait — eliminating any one prevents it. In practice, enforcing a consistent global lock-acquisition order breaks circular wait with no runtime overhead; databases take a different approach, detecting deadlocks via cycle detection in the wait-for graph and aborting one transaction to break the cycle.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "mutexes-semaphores",
+    "title": "Mutexes, Semaphores & Condition Variables",
+    "topic": "concurrency",
+    "tags": ["concurrency", "synchronization", "operating-systems"],
+    "rounds": ["coding"],
+    "type": "book",
+    "difficulty": 2,
+    "sources": [
+      { "label": "The Little Book of Semaphores — Allen Downey", "url": "https://greenteapress.com/wp/semaphore/", "kind": "book" },
+      { "label": "OSTEP — Locks", "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/threads-locks.pdf", "kind": "book" }
+    ],
+    "takeaway": "A mutex is a binary lock with ownership semantics; a counting semaphore generalizes it to allow N concurrent holders, useful for resource pools. A condition variable lets a thread atomically release a mutex and sleep until signalled — the canonical tool for producer-consumer — but the condition must always be rechecked in a while loop because spurious wakeups are permitted by POSIX.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "lock-free-vs-wait-free",
+    "title": "Lock-Free vs Wait-Free Algorithms",
+    "topic": "concurrency",
+    "tags": ["concurrency", "lock-free", "performance", "correctness"],
+    "rounds": ["deep-dive"],
+    "type": "blog",
+    "difficulty": 4,
+    "sources": [
+      { "label": "An Introduction to Lock-Free Programming — Preshing on Programming", "url": "https://preshing.com/20120612/an-introduction-to-lock-free-programming/", "kind": "blog" }
+    ],
+    "takeaway": "Lock-free guarantees system-wide progress — at least one thread always completes in a finite number of steps — while wait-free is stronger, guaranteeing every individual thread completes in a bounded number of steps regardless of what other threads do. Lock-free does not mean fast: under high contention, CAS retry loops can thrash worse than a mutex, so measure before replacing locks.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "async-io-epoll-io-uring",
+    "title": "Async I/O — epoll & io_uring",
+    "topic": "concurrency",
+    "tags": ["operating-systems", "async", "kernel", "performance", "io"],
+    "rounds": ["deep-dive"],
+    "type": "blog",
+    "difficulty": 4,
+    "sources": [
+      { "label": "Ringing in a new asynchronous I/O API — LWN.net (io_uring)", "url": "https://lwn.net/Articles/776703/", "kind": "blog" },
+      { "label": "The Linux Programming Interface — Michael Kerrisk, Ch 63", "url": "https://man7.org/tlpi/", "kind": "book" }
+    ],
+    "takeaway": "epoll is readiness-based: the kernel tells you when an fd is ready, then your code issues a syscall to actually do the I/O. io_uring is completion-based: you batch-submit operations into a shared ring buffer, the kernel drains it, and completions appear in another ring — eliminating the per-operation syscall overhead and the epoll-notify-then-read roundtrip, which dramatically reduces CPU cost at high I/O rates.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "goroutines-virtual-threads",
+    "title": "Goroutines, Virtual Threads & Green Threads",
+    "topic": "concurrency",
+    "tags": ["concurrency", "async", "scheduling", "go", "java"],
+    "rounds": ["system-design"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "The Go scheduler — Dmitry Vyukov's design doc", "url": "https://docs.google.com/document/d/1TTj4T2JO42uD5ID9e89oa0sLKhJYD0Y_kqxDv3I3XMw", "kind": "blog" },
+      { "label": "JEP 444: Virtual Threads — OpenJDK", "url": "https://openjdk.org/jeps/444", "kind": "blog" }
+    ],
+    "takeaway": "OS threads carry a 1-8 MB stack and are scheduled by the kernel; goroutines and Java virtual threads start at ~4 KB and are multiplexed onto OS threads by a user-space scheduler, making millions of concurrent tasks practical. Go uses M:N scheduling with work-stealing across logical processors; Java virtual threads (JDK 21) unmount from the carrier thread during blocking operations so the platform thread is never idle waiting on I/O.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "tail-latency-percentiles",
+    "title": "Tail Latency & Percentiles",
+    "topic": "capacity",
+    "tags": ["performance", "latency", "observability", "reliability"],
+    "rounds": ["system-design"],
+    "type": "paper",
+    "difficulty": 2,
+    "sources": [
+      { "label": "The Tail at Scale — Dean & Barroso, CACM 2013", "url": "https://dl.acm.org/doi/10.1145/2408776.2408794", "kind": "paper" }
+    ],
+    "takeaway": "Averages hide tail latency entirely: at p99, one in a hundred requests is slow, and with 100 serial dependencies the expected response time is dominated by the worst p99 in the chain. Hedged requests — sending a duplicate request to a second server if the first hasn't responded by the p95 deadline — cut tail latency dramatically at the cost of a small increase in total load.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "queueing-theory-mm1",
+    "title": "Queueing Theory — M/M/1 & Utilization",
+    "topic": "capacity",
+    "tags": ["performance", "capacity-planning", "queueing", "throughput"],
+    "rounds": ["deep-dive"],
+    "type": "book",
+    "difficulty": 4,
+    "sources": [
+      { "label": "Systems Performance — Brendan Gregg, Ch 4", "url": "https://www.brendangregg.com/systems-performance-2nd-edition-book.html", "kind": "book" }
+    ],
+    "takeaway": "In an M/M/1 queue, average wait time grows as utilization/(1-utilization) — a hockey-stick curve where 70% utilization is manageable, 90% is painful, and 95% is effectively unusable. The practical lesson: systems need headroom not because of average load but because the nonlinear relationship between utilization and latency makes high-utilization operation catastrophic under any burst.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "use-method",
+    "title": "USE Method for Performance Analysis",
+    "topic": "capacity",
+    "tags": ["performance", "observability", "debugging"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 2,
+    "sources": [
+      { "label": "The USE Method — Brendan Gregg", "url": "https://www.brendangregg.com/usemethod.html", "kind": "blog" }
+    ],
+    "takeaway": "For every resource — CPU, memory, disk, network, locks — check Utilization (percent busy), Saturation (queue depth or backlog), and Errors. This structured checklist finds bottlenecks systematically instead of guessing: high utilization signals a capacity problem, high saturation signals a queueing problem, and errors signal a correctness problem, each requiring a different fix.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "latency-numbers",
+    "title": "Latency Numbers Every Engineer Should Know",
+    "topic": "capacity",
+    "tags": ["performance", "hardware", "capacity-planning"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 1,
+    "sources": [
+      { "label": "Latency numbers every programmer should know — GitHub gist", "url": "https://gist.github.com/jboner/2841832", "kind": "blog" }
+    ],
+    "takeaway": "L1 cache is ~1 ns, RAM is ~100 ns, SSD random read is ~100 µs, and a cross-region round trip is ~100 ms — each jump is roughly 1000x slower than the previous one. Internalizing the order-of-magnitude gaps is what lets engineers quickly reject or validate designs: 'serve this from RAM' and 'do a disk read per request' have completely different throughput ceilings.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "timeouts",
+    "title": "Timeouts",
+    "topic": "reliability",
+    "tags": ["resilience", "distributed-systems", "failure-handling"],
+    "rounds": ["system-design"],
+    "type": "book",
+    "difficulty": 1,
+    "sources": [
+      { "label": "Release It! — Michael Nygard, Ch 4", "url": "https://pragprog.com/titles/mnee2/release-it-second-edition/", "kind": "book" }
+    ],
+    "takeaway": "Every network call must have a timeout — without one, a single slow dependency holds a thread forever, and enough of those fill the thread pool and take down the caller. The right timeout value is empirical, set near the p99 of observed response time, not a round number like 30 seconds; pairing timeouts with bulkheads (separate thread pools per downstream service) contains the blast radius when a dependency degrades.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "idempotency",
+    "title": "Idempotency & Idempotency Keys",
+    "topic": "reliability",
+    "tags": ["resilience", "api-design", "distributed-systems", "correctness"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 2,
+    "sources": [
+      { "label": "Designing robust and predictable APIs with idempotency — Stripe Blog", "url": "https://stripe.com/blog/idempotency", "kind": "blog" }
+    ],
+    "takeaway": "An idempotent operation produces the same result whether called once or a hundred times — GET and DELETE are naturally idempotent, POST is not. Idempotency keys (a client-generated UUID per logical request) let the server store the result and return it verbatim on retries, which is essential for payment APIs where a network timeout leaves the client unable to know whether the charge succeeded.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "bulkheads",
+    "title": "Bulkhead Pattern",
+    "topic": "reliability",
+    "tags": ["resilience", "microservices", "isolation"],
+    "rounds": ["system-design"],
+    "type": "book",
+    "difficulty": 2,
+    "sources": [
+      { "label": "Release It! — Michael Nygard", "url": "https://pragprog.com/titles/mnee2/release-it-second-edition/", "kind": "book" }
+    ],
+    "takeaway": "Bulkheads partition resources — thread pools, connection pools, or queues — per downstream dependency, so one slow or failing service can only exhaust its own pool and cannot starve capacity for everything else. Combined with circuit breakers, bulkheads contain the damage while the circuit breaker stops new requests from flowing into a failing dependency.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "load-shedding",
+    "title": "Load Shedding & Admission Control",
+    "topic": "reliability",
+    "tags": ["resilience", "reliability", "performance", "backpressure"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "book",
+    "difficulty": 3,
+    "sources": [
+      { "label": "Google SRE Book — Handling Overload", "url": "https://sre.google/sre-book/handling-overload/", "kind": "book" }
+    ],
+    "takeaway": "Under overload, serving every request slowly is worse than rejecting some quickly — queueing delays compound until the system appears fully down to all clients. Load shedding returns 503 to excess requests to keep latency acceptable for the requests that do get through; priority-based admission control refines this by shedding low-priority traffic first, protecting SLA-bound requests and signalling upstream services to slow their send rate rather than buffering indefinitely.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "database-indexes",
+    "title": "Database Indexes",
+    "topic": "data-systems",
+    "tags": ["databases", "performance", "query-optimization"],
+    "rounds": ["system-design", "coding"],
+    "type": "blog",
+    "difficulty": 2,
+    "sources": [
+      { "label": "Use The Index, Luke! — Markus Winand", "url": "https://use-the-index-luke.com/", "kind": "blog" }
+    ],
+    "takeaway": "An index trades write overhead for read speed; B-tree indexes handle range queries while hash indexes only handle equality. Composite indexes follow the leftmost-prefix rule, meaning index (a, b, c) accelerates queries on a or (a, b) but not b alone — and a covering index that contains all queried columns lets the engine satisfy the query entirely from the index without touching the table.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "transaction-isolation-levels",
+    "title": "Transaction Isolation Levels",
+    "topic": "data-systems",
+    "tags": ["databases", "transactions", "concurrency", "correctness"],
+    "rounds": ["system-design", "deep-dive"],
+    "type": "book",
+    "difficulty": 4,
+    "sources": [
+      { "label": "DDIA Chapter 7 — Transactions", "url": "https://dataintensive.net/", "kind": "book" },
+      { "label": "A Critique of ANSI SQL Isolation Levels — Berenson et al. 1995", "url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/tr-95-51.pdf", "kind": "paper" }
+    ],
+    "takeaway": "Most databases default to Read Committed, which prevents dirty reads but allows non-repeatable reads. Snapshot Isolation (often marketed as Repeatable Read) prevents most anomalies cheaply using MVCC but allows write skew — two transactions each reading a value the other will overwrite. True Serializable (SSI in PostgreSQL, 2PL in others) prevents write skew but costs throughput.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "stream-processing-kafka",
+    "title": "Stream Processing & Kafka",
+    "topic": "data-systems",
+    "tags": ["streaming", "kafka", "distributed-systems", "messaging"],
+    "rounds": ["system-design"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "Kafka: The Definitive Guide (free) — Confluent", "url": "https://www.confluent.io/resources/kafka-the-definitive-guide/", "kind": "book" },
+      { "label": "DDIA Chapter 11 — Stream Processing", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "takeaway": "Kafka is a distributed, durable log: producers append to partitions and consumers read at their own pace via offsets, so slow consumers never block fast ones and any consumer can replay history. Consumer groups enable parallel consumption where each partition is owned by exactly one group member; exactly-once semantics require both idempotent producers and transactional consumers working together.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "change-data-capture",
+    "title": "Change Data Capture (CDC)",
+    "topic": "data-systems",
+    "tags": ["databases", "streaming", "replication", "event-sourcing"],
+    "rounds": ["system-design"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "DDIA Chapter 11 — Stream Processing", "url": "https://dataintensive.net/", "kind": "book" },
+      { "label": "Debezium documentation", "url": "https://debezium.io/documentation/", "kind": "blog" }
+    ],
+    "takeaway": "CDC turns every database write into a stream event by reading the WAL rather than polling, making it low-latency and exact with no impact on the source database's query workload. The hard operational problems are handling schema changes mid-stream, taking a consistent initial snapshot of a live table, and guaranteeing exactly-once delivery into downstream systems like Elasticsearch or Kafka.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "oltp-vs-olap",
+    "title": "OLTP vs OLAP — Row vs Column Stores",
+    "topic": "data-systems",
+    "tags": ["databases", "analytics", "storage-engines", "performance"],
+    "rounds": ["system-design"],
+    "type": "book",
+    "difficulty": 3,
+    "sources": [
+      { "label": "DDIA Chapter 3 — Storage and Retrieval", "url": "https://dataintensive.net/", "kind": "book" }
+    ],
+    "takeaway": "Row stores keep all columns of a row together on disk, which is fast for fetching or updating individual records but wastes I/O on analytical queries that touch only a few columns across many rows. Column stores group each column separately, enabling both aggressive compression (same-type values compress well) and vectorized aggregations that read only the relevant columns — an analytical sum over one column in 1 billion rows reads roughly 1/N the data of a row store.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "train-vs-serve",
+    "title": "Training vs Serving Infrastructure",
+    "topic": "ml-systems",
+    "tags": ["ml-systems", "infrastructure", "latency", "throughput"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 2,
+    "sources": [
+      { "label": "Practitioners guide to ML infrastructure — Chip Huyen", "url": "https://huyenchip.com/2020/12/27/real-time-machine-learning.html", "kind": "blog" }
+    ],
+    "takeaway": "Training optimizes for GPU utilization and throughput using large batches on offline data; serving optimizes for tail latency using small or unit batches on live requests. The same model often needs different execution paths for each context — TF Serving, TorchServe, or ONNX Runtime apply inference-specific optimizations like kernel fusion and quantization that would be counterproductive during training.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "feature-stores",
+    "title": "Feature Stores",
+    "topic": "ml-systems",
+    "tags": ["ml-systems", "infrastructure", "data-engineering"],
+    "rounds": ["system-design"],
+    "type": "blog",
+    "difficulty": 3,
+    "sources": [
+      { "label": "Building a Feature Store — Feast documentation", "url": "https://docs.feast.dev/getting-started/concepts/", "kind": "blog" },
+      { "label": "Feature Store for Machine Learning — Hopsworks blog", "url": "https://www.hopsworks.ai/dictionary/feature-store", "kind": "blog" }
+    ],
+    "takeaway": "A feature store solves online/offline skew — the same feature (e.g., 'user spend in last 30 days') computed differently in the training pipeline vs. the serving path introduces subtle discrepancies that degrade model accuracy in production without any obvious error. Feature stores enforce a single definition that runs both offline (for training set generation) and online (for low-latency serving), and also support point-in-time joins to prevent data leakage in training sets.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "vector-search-ann",
+    "title": "Vector Search & ANN Algorithms",
+    "topic": "ml-systems",
+    "tags": ["ml-systems", "search", "embeddings", "similarity"],
+    "rounds": ["system-design"],
+    "type": "mixed",
+    "difficulty": 3,
+    "sources": [
+      { "label": "Billion-scale similarity search with GPUs — FAISS, Johnson et al. 2017", "url": "https://arxiv.org/abs/1702.08734", "kind": "paper" },
+      { "label": "Approximate Nearest Neighbors Oh Yeah — ANNOY, Spotify", "url": "https://github.com/spotify/annoy", "kind": "code" }
+    ],
+    "takeaway": "Exact nearest-neighbor search is O(N·d) — impractical at billions of vectors — so ANN algorithms trade a small amount of recall for orders-of-magnitude speed gains. HNSW builds a navigable small-world graph for sub-millisecond queries at high recall but requires keeping the graph in RAM; IVF clusters vectors into buckets and searches only the relevant clusters, making disk-resident indexes feasible; product quantization compresses each vector 32x for memory-constrained deployments.",
+    "added": "2026-05-09"
+  },
+  {
+    "id": "llm-serving",
+    "title": "LLM Serving — Continuous Batching & KV Cache",
+    "topic": "ml-systems",
+    "tags": ["ml-systems", "llm", "inference", "performance"],
+    "rounds": ["system-design"],
+    "type": "paper",
+    "difficulty": 4,
+    "sources": [
+      { "label": "Efficient Memory Management for LLM Serving with PagedAttention — vLLM, 2023", "url": "https://arxiv.org/abs/2309.06180", "kind": "paper" }
+    ],
+    "takeaway": "LLM inference is memory-bound: the KV cache that stores attention keys and values for every generated token grows linearly with sequence length and is the dominant GPU memory consumer. PagedAttention (vLLM) manages the KV cache in non-contiguous pages like OS virtual memory, enabling much larger effective batch sizes; continuous batching then interleaves new requests mid-generation instead of waiting for a whole batch to finish, keeping GPU utilization high.",
+    "added": "2026-05-09"
+  }
+]

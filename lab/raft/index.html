@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAFT Consensus Algorithm — Engineering Learning Lab</title>
+  <meta name="description" content="Interactive RAFT consensus algorithm visualization: watch leader election, log replication, and commitment in a live 5-node cluster.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="raft.css">
+</head>
+<body>
+
+  <!-- ======================================================= -->
+  <!-- NAV                                                      -->
+  <!-- ======================================================= -->
+  <nav class="lab-nav">
+    <div class="lab-nav-left">
+      <a href="../../index.html" class="lab-nav-back">← Cards</a>
+      <span class="lab-nav-sep">/</span>
+      <span class="lab-nav-title">RAFT Consensus Algorithm</span>
+    </div>
+    <div class="lab-nav-right">
+      <button id="btn-start" class="ctrl-btn primary">Start</button>
+    </div>
+  </nav>
+
+  <!-- ======================================================= -->
+  <!-- MAIN                                                     -->
+  <!-- ======================================================= -->
+  <div class="lab-main">
+
+    <!-- lab-body: left (cluster + log) and right (sidebar) -->
+    <div class="lab-body">
+
+      <!-- ===================================================== -->
+      <!-- LEFT: Cluster SVG + Log Panel                         -->
+      <!-- ===================================================== -->
+      <div class="cluster-area">
+
+        <!-- CLUSTER SVG -->
+        <svg id="cluster-svg"
+             viewBox="0 0 600 420"
+             xmlns="http://www.w3.org/2000/svg"
+             aria-label="RAFT cluster visualization — 5 nodes in a pentagon">
+          <!-- SVG content is built by raft.js initSVG() -->
+        </svg>
+
+        <!-- LOG PANEL -->
+        <div class="log-panel" id="log-panel">
+          <!-- Content built by raft.js initLogPanel() -->
+        </div>
+
+      </div><!-- .cluster-area -->
+
+      <!-- ===================================================== -->
+      <!-- RIGHT: Theory Sidebar                                 -->
+      <!-- ===================================================== -->
+      <aside class="sidebar" aria-label="RAFT theory reference">
+
+        <h2>What RAFT Guarantees</h2>
+        <p>
+          RAFT is a consensus algorithm designed for <strong>understandability</strong>.
+          A cluster of N nodes tolerates &lfloor;N/2&rfloor; failures — so this 5-node
+          cluster survives 2 simultaneous crashes. Every operation follows the same path:
+          <strong>client → leader → replicate to majority → commit → respond</strong>.
+        </p>
+
+        <h2>Election Safety</h2>
+        <p>
+          <strong>At most one leader per term.</strong> Nodes vote at most once per term
+          (stored in <code>votedFor</code>). A candidate needs votes from a strict majority
+          (&gt;N/2). Since two candidates cannot both reach a majority in the same term, at
+          most one leader wins. Election timeouts are randomized so one node typically fires
+          first, getting a head start on collecting votes.
+        </p>
+        <p>
+          Try pressing <strong>Crash Leader</strong> — watch the amber candidate nodes
+          race to collect votes. The one whose timeout fires first usually wins.
+        </p>
+
+        <h2>Log Matching</h2>
+        <p>
+          <strong>If two log entries share the same index and term, all preceding entries
+          are identical.</strong> The <code>AppendEntries</code> RPC includes a consistency
+          check (<code>prevLogIndex</code>, <code>prevLogTerm</code>) that enforces this
+          inductively. If the check fails, the follower rejects and the leader backs up
+          its <code>nextIndex</code> until it finds a matching prefix, then retransmits
+          the divergent suffix.
+        </p>
+
+        <h2>Leader Completeness</h2>
+        <p>
+          <strong>A committed entry appears in all future leaders' logs.</strong>
+          Commitment requires acknowledgement from a majority. A candidate can only win
+          if its log is <em>at least as up-to-date</em> as a majority — meaning it must
+          have seen all committed entries. Combined with Log Matching, no committed entry
+          can ever be overwritten.
+        </p>
+        <p>
+          Test this with <strong>Partition</strong>: the minority group [N1,N2] may elect
+          a new leader but cannot commit (no majority). When you <strong>Heal</strong>,
+          the minority leader steps down on seeing the higher term from the majority side.
+        </p>
+
+        <h2>State Machine Safety</h2>
+        <p>
+          <strong>All nodes apply the same command at the same log index.</strong>
+          Follows from Leader Completeness: every committed entry was present in the
+          winning leader's log, and by Log Matching, all nodes agree on entries below
+          <code>commitIndex</code>. This is the core safety property — identical inputs
+          produce identical state across the cluster.
+        </p>
+
+        <h2>Why it's harder than it looks</h2>
+        <p>
+          The original paper specifies <strong>37 distinct rules</strong>. Membership
+          changes (adding/removing nodes) require a joint consensus phase to prevent
+          split-brain during transition. Log compaction (snapshotting) must be coordinated
+          with log replication. <em>Paxos Made Live</em> (Google, 2007) documents what it
+          took to take Paxos from paper to production — RAFT has the same hidden complexity
+          even with its cleaner decomposition.
+        </p>
+
+        <h2>Reading the Visualization</h2>
+        <p>
+          <strong style="color:#58a6ff">Blue</strong> = leader &nbsp;
+          <strong style="color:#e3b341">Amber</strong> = candidate &nbsp;
+          <strong style="color:#8b949e">Grey</strong> = follower &nbsp;
+          <strong style="color:#f85149">Red</strong> = crashed
+        </p>
+        <p>
+          The arc around each follower/candidate shows its election timeout countdown —
+          when it reaches zero the node starts an election. Dots moving along edges are
+          in-flight messages: <strong style="color:#58a6ff">blue</strong> = AppendEntries,
+          <strong style="color:#e3b341">amber</strong> = RequestVote,
+          <strong style="color:#3fb950">green</strong> = client request.
+          Log entries with a <em>dashed border</em> are uncommitted; <em>solid</em> entries
+          are committed.
+        </p>
+
+      </aside><!-- .sidebar -->
+
+    </div><!-- .lab-body -->
+
+    <!-- ======================================================= -->
+    <!-- STATUS BAR                                              -->
+    <!-- ======================================================= -->
+    <div class="status-bar" id="status-bar" aria-live="polite"></div>
+
+    <!-- ======================================================= -->
+    <!-- CONTROLS BAR                                            -->
+    <!-- ======================================================= -->
+    <div class="controls-bar">
+
+      <button id="btn-send-request" class="ctrl-btn" title="Send a client write request to the current leader">
+        ⚡ Send Request
+      </button>
+
+      <button id="btn-crash-leader" class="ctrl-btn danger" title="Crash the current leader — triggers re-election">
+        💥 Crash Leader
+      </button>
+
+      <!-- Per-node crash: selector + button -->
+      <select id="node-select" class="ctrl-select" title="Pick a node to crash">
+        <option value="0">N1</option>
+        <option value="1">N2</option>
+        <option value="2">N3</option>
+        <option value="3">N4</option>
+        <option value="4">N5</option>
+      </select>
+      <button id="btn-crash-node" class="ctrl-btn danger" title="Crash the selected node">
+        Crash Node
+      </button>
+
+      <button id="btn-revive" class="ctrl-btn warning" title="Revive all crashed nodes as followers">
+        ⬆ Revive All
+      </button>
+
+      <button id="btn-partition" class="ctrl-btn danger" title="Split cluster: [N1,N2] vs [N3,N4,N5]">
+        ✂ Partition
+      </button>
+
+      <button id="btn-heal" class="ctrl-btn" title="Remove the network partition">
+        ⬛ Heal
+      </button>
+
+      <button id="btn-reset" class="ctrl-btn" title="Reset simulation to initial state">
+        ↺ Reset
+      </button>
+
+      <!-- Speed slider -->
+      <div class="speed-control">
+        <label for="speed-slider">Speed: <span id="speed-value">10x</span></label>
+        <input type="range" id="speed-slider" min="1" max="30" value="10" aria-label="Simulation speed">
+      </div>
+
+    </div><!-- .controls-bar -->
+
+  </div><!-- .lab-main -->
+
+  <script src="raft.js"></script>
+</body>
+</html>

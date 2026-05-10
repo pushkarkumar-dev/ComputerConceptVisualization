@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Computer Concept Visualization</title>
+  <meta name="description" content="An interactive card catalog for deep engineering learning — distributed systems, storage, networking, ML systems, and more.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/card.css">
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">ConcepViz</a>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link">Cards</a>
+      <a href="about.html" class="nav-link">About</a>
+    </div>
+  </nav>
+
+  <div class="site-main">
+    <div class="page-hero">
+      <h1>Engineering Concepts</h1>
+      <p class="hero-sub">A curated card catalog for senior/staff-level systems knowledge. Click any card to review.</p>
+    </div>
+
+    <div class="controls-bar">
+      <div class="controls-inner">
+        <input id="search-input" type="text" placeholder="Search cards..." autocomplete="off" spellcheck="false">
+        <select id="sort-select">
+          <option value="added-desc">Recently added</option>
+          <option value="difficulty-desc">Hardest first</option>
+          <option value="difficulty-asc">Easiest first</option>
+          <option value="confidence-asc">Lowest confidence</option>
+          <option value="reviewed-asc">Oldest review</option>
+        </select>
+        <button id="study-queue-btn">Study queue</button>
+        <button id="view-all-btn" class="hidden">← All cards</button>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-group">
+        <span class="filter-label">Topic</span>
+        <div id="topic-filters"></div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">Round</span>
+        <div id="round-filters"></div>
+      </div>
+    </div>
+
+    <main class="content-area">
+      <div id="app"></div>
+      <div id="empty-state" class="hidden">No cards match your filters.</div>
+    </main>
+  </div>
+
+  <footer>
+    <span>← <a href="https://pushkarkumar-dev.github.io/" class="text-accent">portfolio</a></span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

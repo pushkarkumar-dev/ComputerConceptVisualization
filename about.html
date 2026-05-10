@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About — Computer Concept Visualization</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">ConcepViz</a>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link">Cards</a>
+      <a href="about.html" class="nav-link">About</a>
+    </div>
+  </nav>
+
+  <div class="site-main">
+    <div class="page-hero">
+      <h1>What is this?</h1>
+      <p class="hero-sub">A personal learning OS. Not a blog.</p>
+    </div>
+
+    <main class="content-area" style="max-width: 680px;">
+      <section style="display: flex; flex-direction: column; gap: 24px; color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.8;">
+        <p>Each card is either a link to the best existing resource on a topic — with a one-line takeaway written in my own words — or an original interactive animation I built because the existing material was weak.</p>
+        <p>The site exists because publishing is a forcing function. There's no audience optimization, no comments, no SEO. It's public only so that the act of posting forces quality.</p>
+        <p>Confidence levels (<span style="color: var(--confidence-shaky)">●</span> shaky, <span style="color: var(--confidence-solid)">●</span> solid, <span style="color: var(--confidence-can-teach)">●</span> can-teach) are stored locally in your browser. Nothing leaves your device.</p>
+
+        <div style="border-left: 2px solid var(--border); padding-left: 16px; margin-top: 8px;">
+          <p style="margin: 0; font-style: italic; color: var(--text-muted);">"Anyone with all 250 cards at can-teach is a fictional character. Pick depth over completeness."</p>
+        </div>
+
+        <div>
+          <h2 style="font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); margin-bottom: 12px;">Topics covered</h2>
+          <ul style="list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px;">
+            <li>Consensus &amp; Coordination — RAFT, Paxos, leader election</li>
+            <li>Replication &amp; Consistency — linearizability, CRDTs, CAP</li>
+            <li>Storage Engines — LSM trees, B-trees, WAL, MVCC</li>
+            <li>Networking — TCP, QUIC/HTTP3, congestion control</li>
+            <li>Caching &amp; Coherence — MESI, CDN, distributed invalidation</li>
+            <li>Concurrency — memory ordering, lock-free, async I/O</li>
+            <li>Capacity &amp; Performance — Amdahl, Little's Law, queueing</li>
+            <li>Reliability Patterns — circuit breakers, chaos engineering</li>
+            <li>Data Systems — DDIA, Kafka, CDC, OLAP</li>
+            <li>ML Systems — RAG, distributed training, LLM serving</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <span>← <a href="https://pushkarkumar-dev.github.io/" class="text-accent">portfolio</a></span>
+  </footer>
+</body>
+</html>

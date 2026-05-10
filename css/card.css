@@ -1,0 +1,409 @@
+/* =====================================================
+   CARD COMPONENT STYLES
+   ===================================================== */
+
+/* =====================================================
+   CARD BASE
+   ===================================================== */
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  gap: 10px;
+  transition: border-color 0.15s;
+}
+
+.card:hover {
+  border-color: #444c56;
+}
+
+.card[data-type="interactive"] { border-left-color: #58a6ff; }
+.card[data-type="paper"]       { border-left-color: #bc8cff; }
+.card[data-type="blog"]        { border-left-color: #3fb950; }
+.card[data-type="video"]       { border-left-color: #f78166; }
+.card[data-type="talk"]        { border-left-color: #ffa657; }
+.card[data-type="book"]        { border-left-color: #e3b341; }
+.card[data-type="code"]        { border-left-color: #7ee787; }
+.card[data-type="mixed"]       { border-left-color: #79c0ff; }
+
+/* =====================================================
+   CARD HEADER
+   ===================================================== */
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.card-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.difficulty-badge {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.type-badge {
+  font-size: 0.65rem;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.type-badge[data-type="interactive"] { background: rgba(88,166,255,0.12); color: #58a6ff; }
+.type-badge[data-type="paper"]       { background: rgba(188,140,255,0.12); color: #bc8cff; }
+.type-badge[data-type="blog"]        { background: rgba(63,185,80,0.12);   color: #3fb950; }
+.type-badge[data-type="video"]       { background: rgba(247,129,102,0.12); color: #f78166; }
+.type-badge[data-type="talk"]        { background: rgba(255,166,87,0.12);  color: #ffa657; }
+.type-badge[data-type="book"]        { background: rgba(227,179,65,0.12);  color: #e3b341; }
+.type-badge[data-type="code"]        { background: rgba(126,231,135,0.12); color: #7ee787; }
+.type-badge[data-type="mixed"]       { background: rgba(121,192,255,0.12); color: #79c0ff; }
+
+/* =====================================================
+   CONFIDENCE DOT
+   ===================================================== */
+.confidence-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  cursor: default;
+}
+
+.confidence-dot.unreviewed {
+  background: var(--confidence-unreviewed);
+}
+
+.confidence-dot.shaky {
+  background: var(--confidence-shaky);
+}
+
+.confidence-dot.solid {
+  background: var(--confidence-solid);
+}
+
+.confidence-dot.can-teach {
+  background: var(--confidence-can-teach);
+}
+
+/* =====================================================
+   CARD TAKEAWAY
+   ===================================================== */
+.card-takeaway {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin: 0;
+  flex-grow: 1;
+}
+
+/* =====================================================
+   CARD TAGS
+   ===================================================== */
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tag {
+  background: var(--tag-bg);
+  color: var(--tag-text);
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+}
+
+/* =====================================================
+   CARD SOURCES
+   ===================================================== */
+.card-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.source-link {
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: color 0.15s;
+}
+
+.source-link:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.source-link::after {
+  content: "↗";
+  font-size: 0.65em;
+  line-height: 1;
+}
+
+.source-kind-badge {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  padding: 1px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* =====================================================
+   CARD FOOTER
+   ===================================================== */
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-muted);
+}
+
+.round-badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.round-badge {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  padding: 1px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.review-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-family: var(--font);
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.review-btn:hover {
+  border-color: var(--confidence-can-teach);
+  color: var(--confidence-can-teach);
+}
+
+/* =====================================================
+   LAB LINK
+   ===================================================== */
+.lab-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-decoration: none;
+  padding: 4px 0;
+  transition: color 0.15s;
+}
+
+.lab-link:hover {
+  color: var(--accent-hover);
+}
+
+.lab-link::before {
+  content: "⚡";
+}
+
+/* =====================================================
+   REVIEW MODAL OVERLAY
+   ===================================================== */
+.review-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+/* =====================================================
+   REVIEW MODAL
+   ===================================================== */
+.review-modal {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  width: min(420px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.review-modal h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* =====================================================
+   CONFIDENCE OPTIONS (inside modal)
+   ===================================================== */
+.confidence-options {
+  display: flex;
+  gap: 8px;
+}
+
+.confidence-btn {
+  flex: 1;
+  padding: 10px 8px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-family: var(--font);
+  color: var(--text-secondary);
+  transition: all 0.15s;
+}
+
+.confidence-btn:hover,
+.confidence-btn.selected {
+  /* Default hover — individual states below override */
+}
+
+.confidence-btn.shaky:hover,
+.confidence-btn.shaky.selected {
+  border-color: var(--confidence-shaky);
+  color: var(--confidence-shaky);
+}
+
+.confidence-btn.solid:hover,
+.confidence-btn.solid.selected {
+  border-color: var(--confidence-solid);
+  color: var(--confidence-solid);
+}
+
+.confidence-btn.can-teach:hover,
+.confidence-btn.can-teach.selected {
+  border-color: var(--confidence-can-teach);
+  color: var(--confidence-can-teach);
+}
+
+/* =====================================================
+   REVIEW NOTES TEXTAREA
+   ===================================================== */
+.review-notes {
+  width: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  font-family: var(--font);
+  resize: vertical;
+  min-height: 72px;
+  transition: border-color 0.15s;
+}
+
+.review-notes::placeholder {
+  color: var(--text-muted);
+}
+
+.review-notes:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* =====================================================
+   MODAL ACTIONS
+   ===================================================== */
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #0d1117;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 8px 20px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  font-size: 0.875rem;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-secondary:hover {
+  border-color: var(--text-secondary);
+  color: var(--text-primary);
+}
+
+/* =====================================================
+   CARD TITLE LINK
+   ===================================================== */
+.card-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-title-link:hover {
+  color: var(--accent);
+}
