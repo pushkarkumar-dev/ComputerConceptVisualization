@@ -11,3 +11,5 @@
 @media (min-width: 1240px) { .ten .tile b { font-size: 1.0313rem; letter-spacing: -.012em; } }
 .wall-head p.again { margin-top: .45em; font-size: .9375rem; }
 @media (max-width: 640px) { .hits a { display: block; padding: 11px 12px; } .hits a b { max-width: none; } .hits a > span { display: block; margin-top: 1px; text-align: left; } .hits p button { min-height: 44px; } .wall-head p.again a { display: inline-block; padding: 11px 0; margin: -11px 0; } }
+.wall-head .what { display: inline-block; white-space: nowrap; } .wall-head .what:hover { color: var(--signal); }
+@media (max-width: 640px), (pointer: coarse) { .wall-head .what { padding: 10px 12px; margin: -10px -12px; } }          /* room for a finger, without moving the lines */
