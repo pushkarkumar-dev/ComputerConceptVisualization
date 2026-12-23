@@ -10,3 +10,4 @@ jobs:
           node-version: '20'
       - run: npm install ajv ajv-formats
       - run: node scripts/validate.mjs
+      - run: node scripts/check.mjs

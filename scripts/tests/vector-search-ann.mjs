@@ -1,0 +1,30 @@
+/* Vector search: small cases by hand, and random points. What a shortcut finds is always measured against looking at everything */
+import { sky, cloud, growing, exact, hits, Graph, Cells, Squeeze, fields, bytes, linkBytes, scan, ask } from '../../run/sims/hnsw.js';
+import { dice } from '../../run/pen.js';
+const ids = (l) => (l.list || l).map((x) => x[1]), line = Float64Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((x) => [x, 0]));
+const round = (x, n = 1) => Math.round(x * 10 ** n) / 10 ** n, map = sky(1500, { seed: 3 }), graph = new Graph(map.pts, { m: 8, seed: 2 }), qs = ask(40, 5), cells = new Cells(map.pts, 20), small = new Squeeze(map.pts);
+/* the old way, written again: all distances, sorted */
+const plain = (pts, q, k, dim, may) => Array.from({ length: pts.length / dim }, (_, i) => { let s = 0; for (let j = 0; j < dim; j++) s += (pts[i * dim + j] - q[j]) ** 2; return [s, i]; }).filter(([, i]) => !may || may[i]).sort((a, b) => a[0] - b[0]).slice(0, k).map((x) => x[1]);
+const same = (a, b) => String(a) === String(b), area = (l) => Math.abs(l.reduce((s, [x, y], i) => { const [u, v] = l[(i + 1) % l.length]; return s + x * v - u * y; }, 0)) / 2;
+const inside = (l, x, y) => { let s = 0; for (let i = 0; i < l.length; i++) { const [a, b] = l[i], [c, d] = l[(i + 1) % l.length], z = (c - a) * (y - b) - (d - b) * (x - a); if (Math.abs(z) < 1e-12) continue; if (s && Math.sign(z) !== s) return false; s = Math.sign(z); } return true; };
+const d = dice(8), half = Uint8Array.from({ length: map.n }, () => (d() < .5 ? 1 : 0)), all = new Uint8Array(map.n).fill(1), wide = cloud(300, 16, { seed: 4 }), deep = new Graph(wide, { dim: 16, m: 8 }), polys = fields(cells.mid);
+export default () => [
+  // 768 numbers of 4 bytes are 3,072 bytes. One byte for 8 of them: 96. A hundred million of each: 307.2 and 9.6 GB. Links, by the formula of the paper: (32 + 16 / 2.7726) x 4 = 151.08
+  ['bytes of a vector and of its links', [bytes(768), bytes(768, 8), bytes(768) * 1e8 / 1e9, bytes(768, 8) * 1e8 / 1e9, round(linkBytes(16))], [3072, 96, 307.2, 9.6, 151.1]],
+  ['seconds to compare a million and a hundred million vectors with 768 numbers', [round(scan(1e6, 768), 2), round(scan(1e8, 768))], [.17, 17.3]],
+  // points at 0 to 8 on a line, the question at 3.2: 3 is .2 away, 4 is .8, 2 is 1.2, 5 is 1.8
+  ['nine points on a line', [ids(exact(line, [3.2, 0], 4)), ids(new Graph(line, { m: 2 }).search([3.2, 0], 4, 9))], [[3, 4, 2, 5], [3, 4, 2, 5]]],
+  ['looking at everything is the same as sorting', qs.every((q) => same(ids(exact(map.pts, q, 10)), plain(map.pts, q, 10, 2))), true],
+  ['a list as long as there are points finds everything, with 2 and with 16 numbers', [qs.slice(0, 6).every((q) => same(ids(graph.search(q, 10, map.n)), plain(map.pts, q, 10, 2))), [3, 77, 150].every((i) => same(ids(deep.search(wide.slice(i * 16, i * 16 + 16), 10, 300)), plain(wide, wide.slice(i * 16, i * 16 + 16), 10, 16)))], [true, true]],
+  ['at most 16 links on the ground floor and 8 above, all points in one piece', [Math.max(...graph.links[0].map((l) => l.length)) <= 16, graph.links.slice(1).every((f) => f.every((l) => !l || l.length <= 8)), graph.islands().size.length], [true, true, 1]],
+  // with m = 8 one point in 8 stands a floor higher: about 188 of 1,500
+  ['one point in 8 also stands a floor higher', (() => { const n = graph.links[1].filter(Boolean).length; return n > 150 && n < 230; })(), true],
+  ['every point that a search opens was linked from an earlier one', qs.every((q) => { const w = graph.search(q, 10, 10, { from: 7, path: true }); return w.steps.every((s, i) => !i || w.steps.slice(0, i).some((o) => graph.links[0][o.at].includes(s.at))); }), true],
+  ['the comparisons of a walk are counted once for each point', qs.every((q) => { const w = graph.search(q, 10, 20, { from: 7, path: true }); return w.looked === new Set(w.steps.flatMap((s) => [...s.now, s.at])).size; }), true],
+  ['a longer list never finds fewer, over 40 questions', [5, 10, 20, 40, 80].map((l) => qs.reduce((s, q) => s + hits(exact(map.pts, q, 5), graph.search(q, 5, l).list), 0)).every((x, i, l) => !i || x >= l[i - 1]), true],
+  ['cells: every point in one of them, in that of the closest middle, and all cells open find everything', [cells.lists.reduce((s, l) => s + l.length, 0), Array.from(cells.of).every((c, i) => c === plain(cells.mid, [map.pts[i * 2], map.pts[i * 2 + 1]], 1, 2)[0]), qs.every((q) => same(ids(cells.search(q, 10, 20)), plain(map.pts, q, 10, 2)))], [1500, true, true]],
+  ['the fields of the cells cover the map, and hold their own points', [round(polys.reduce((s, l) => s + area(l), 0), 6), Array.from(cells.of).filter((c, i) => !inside(polys[c], map.pts[i * 2], map.pts[i * 2 + 1])).length], [2, 0]],
+  ['one byte: the crossing that is closest, and all candidates compared again find everything', [Array.from({ length: 200 }, (_, i) => i).every((i) => { const [x, y] = small.back(i), near = (l, v) => l.reduce((b, c) => (Math.abs(c - v) < Math.abs(b - v) ? c : b)); return x === near([...small.x], map.pts[i * 2]) && y === near([...small.y], map.pts[i * 2 + 1]); }), qs.every((q) => same(ids(small.search(q, 10, map.n)), plain(map.pts, q, 10, 2)))], [true, true]],
+  ['a filter: only his points come back. Over the others the search finds all, with a list for all', [qs.every((q) => [true, false].every((strict) => ids(graph.search(q, 10, 40, { may: half, strict })).every((i) => half[i]))), qs.slice(0, 8).every((q) => same(ids(graph.search(q, 10, map.n, { may: half })), plain(map.pts, q, 10, 2, half))), qs.every((q) => same(ids(graph.search(q, 10, 20, { may: all, strict: true })), ids(graph.search(q, 10, 20))))], [true, true, true]],
+  ['distances with the first number only, and with all of them', (() => { const q = wide.slice(0, 16), g = growing(wide, q, 16); return [round(g[5 * 16] - (wide[80] - q[0]) ** 2, 9), round(Math.max(...Array.from({ length: 300 }, (_, i) => Math.abs(g[i * 16 + 15] - q.reduce((s, x, j) => s + (wide[i * 16 + j] - x) ** 2, 0)))), 9)]; })(), [0, 0]],
+];

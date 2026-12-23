@@ -4,7 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "validate": "node scripts/validate.mjs"
+    "validate": "node scripts/validate.mjs",
+    "check": "node scripts/check.mjs"
   },
   "devDependencies": {
     "ajv": "^8.20.0",

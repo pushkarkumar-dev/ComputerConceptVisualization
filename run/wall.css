@@ -1,0 +1,13 @@
+/* What the front page needs on top of run.css: ten tiles are taller than the eighteen of the DSA page, the reason next to a search result,
+   the line of the study queue. */
+.ten .tile canvas { flex: 0 1 auto; aspect-ratio: 230 / 150; margin-block: auto; }
+.ten .tile small { text-wrap: balance; }
+@media (max-width: 760px) { .tiles.ten { grid-auto-rows: 224px; } }
+.find input { color-scheme: light; }          /* else the cross that empties the box is white on white */
+.hits a { align-items: baseline; } .hits a b { flex: 0 1 auto; max-width: 56%; } .hits b i { font-style: normal; white-space: nowrap; } .hits a > span { min-width: 0; white-space: normal; text-align: right; }
+.find .hits p { margin: 0; color: var(--ink); }
+.hits .tick { width: .8em; height: .8em; margin-left: .4em; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.hits p button { min-height: 36px; margin: 8px 8px 0 0; padding: 0 12px; background: none; border: 1.5px solid #8793A0; border-radius: 4px; color: var(--ink); font-size: .9375rem; } .hits p button:hover { background: var(--signal); border-color: var(--ink); }
+@media (min-width: 1240px) { .ten .tile b { font-size: 1.0313rem; letter-spacing: -.012em; } }
+.wall-head p.again { margin-top: .45em; font-size: .9375rem; }
+@media (max-width: 640px) { .hits a { display: block; padding: 11px 12px; } .hits a b { max-width: none; } .hits a > span { display: block; margin-top: 1px; text-align: left; } .hits p button { min-height: 44px; } .wall-head p.again a { display: inline-block; padding: 11px 0; margin: -11px 0; } }

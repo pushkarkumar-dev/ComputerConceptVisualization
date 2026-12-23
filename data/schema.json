@@ -44,10 +44,6 @@
         }
       }
     },
-    "internal_lab": {
-      "type": "string",
-      "description": "Relative path to original animation, e.g. /lab/raft/"
-    },
     "takeaway": { "type": "string", "minLength": 20 },
     "difficulty": { "type": "integer", "minimum": 1, "maximum": 5 },
     "added": { "type": "string", "format": "date" }

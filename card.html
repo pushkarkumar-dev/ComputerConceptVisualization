@@ -1,243 +1,103 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Concept Viz</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/card.css">
-  <link rel="stylesheet" href="css/card-detail.css">
+  <meta charset="utf-8" />
+  <style>@view-transition { navigation: auto; }</style><!-- here and not only in run.css: without a cache the page can be shown before that file is applied, and the change of page jumps -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1118" />
+  <title>Concept visualizations. Pushkar Kumar</title>
+  <meta name="description" content="One idea behind fast and reliable systems, running in your browser. Watch it, guess what happens next, then break it." />
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='10' fill='%23FFC628'/%3E%3Ctext x='50' y='70' font-family='Arial,sans-serif' font-size='62' font-weight='800' text-anchor='middle' fill='%2315202B'%3EP%3C/text%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="run/run.css" />
 </head>
 <body>
-  <nav class="nav">
-    <a href="index.html" class="nav-brand">Concept Viz</a>
-    <div class="nav-links">
-      <a href="index.html" class="nav-link">← Cards</a>
-      <a href="#" class="nav-link accent" id="lab-link" style="display:none">⚡ Open interactive</a>
-    </div>
-  </nav>
 
-  <div class="site-main">
-    <div id="loading" class="detail-loading">Loading...</div>
-    <div id="error" class="detail-error" style="display:none">Card not found.</div>
-    <div id="content" style="display:none"></div>
-  </div>
-
-  <footer>
-    <span>← <a href="https://pushkarkumar-dev.github.io/" class="text-accent">portfolio</a></span>
-  </footer>
-
-  <script type="module">
-
-    /* -------------------------------------------------------
-       HELPERS
-    ------------------------------------------------------- */
-    function escapeHTML(str) {
-      if (str == null) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function escapeAttr(str) {
-      return escapeHTML(str);
-    }
-
-    function difficultyStars(difficulty) {
-      const n = Math.max(1, Math.min(5, difficulty || 1));
-      return '★'.repeat(n) + '☆'.repeat(5 - n);
-    }
-
-    function formatDate(isoDate) {
-      if (!isoDate) return '';
-      const [year, month, day] = isoDate.split('-').map(Number);
-      const date = new Date(Date.UTC(year, month - 1, day));
-      return new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'UTC'
-      }).format(date);
-    }
-
-/* -------------------------------------------------------
-       TOPIC LABEL MAP (loaded from topics.json)
-    ------------------------------------------------------- */
-    let topicLabelMap = {};
-
-    /* -------------------------------------------------------
-       MAIN
-    ------------------------------------------------------- */
-    async function main() {
-      const params = new URLSearchParams(location.search);
-      const cardId = params.get('id');
-
-      const loadingEl = document.getElementById('loading');
-      const errorEl   = document.getElementById('error');
-      const contentEl = document.getElementById('content');
-      const labLinkEl = document.getElementById('lab-link');
-
-      if (!cardId) {
-        loadingEl.style.display = 'none';
-        errorEl.style.display = '';
-        errorEl.textContent = 'No card id specified.';
-        return;
-      }
-
-      let cards, summaries, topics;
-      try {
-        [cards, summaries, topics] = await Promise.all([
-          fetch('data/cards.json').then(r => r.json()),
-          fetch('data/summaries.json').then(r => r.json()).catch(() => ({})),
-          fetch('data/topics.json').then(r => r.json()).catch(() => [])
-        ]);
-      } catch (err) {
-        loadingEl.style.display = 'none';
-        errorEl.style.display = '';
-        errorEl.textContent = 'Failed to load data.';
-        return;
-      }
-
-      // Build topic label map
-      for (const t of (topics || [])) {
-        topicLabelMap[t.id] = t.label;
-      }
-
-      const card = cards.find(c => c.id === cardId);
-      if (!card) {
-        loadingEl.style.display = 'none';
-        errorEl.style.display = '';
-        return;
-      }
-
-      const summary = (summaries && summaries[cardId]) ? summaries[cardId] : null;
-      const topicLabel = topicLabelMap[card.topic] || card.topic;
-
-      // Update page title
-      document.title = `${card.title} — Concept Viz`;
-
-      // Wire lab link
-      if (card.internal_lab) {
-        labLinkEl.href = escapeAttr(card.internal_lab);
-        labLinkEl.style.display = '';
-      }
-
-      /* -------------------------------------------------------
-         BUILD MAIN CONTENT HTML
-      ------------------------------------------------------- */
-      const tagsHTML = (card.tags || [])
-        .map(t => `<span class="tag">${escapeHTML(t)}</span>`)
-        .join('');
-
-      const sourcesHTML = (card.sources || []).map(s => `
-        <a href="${escapeAttr(s.url)}" class="source-link" target="_blank" rel="noopener">
-          ${escapeHTML(s.label)}
-          <span class="source-kind-badge">${escapeHTML(s.kind)}</span>
-        </a>`).join('');
-
-      const roundsHTML = (card.rounds || [])
-        .map(r => `<span class="round-badge">${escapeHTML(r)}</span>`)
-        .join('');
-
-      // Summary sections or fallback
-      let mainSectionsHTML;
-      if (summary) {
-        const conceptsHTML = (summary.key_concepts || [])
-          .map(c => `<li>${escapeHTML(c)}</li>`)
-          .join('');
-
-        const questionsHTML = (summary.common_questions || [])
-          .map(q => `<li>"${escapeHTML(q)}"</li>`)
-          .join('');
-
-        const gotchasHTML = (summary.gotchas || [])
-          .map(g => `<li>${escapeHTML(g)}</li>`)
-          .join('');
-
-        mainSectionsHTML = `
-          <section class="detail-section gist-section">
-            <h2 class="section-heading">The Gist</h2>
-            <p class="gist-text">${escapeHTML(summary.gist)}</p>
-          </section>
-
-          <section class="detail-section">
-            <h2 class="section-heading">Key Concepts</h2>
-            <ul class="concept-list">${conceptsHTML}</ul>
-          </section>
-
-          <section class="detail-section angle-section">
-            <h2 class="section-heading">Interview Angle</h2>
-            <p class="angle-text">${escapeHTML(summary.interview_angle)}</p>
-          </section>
-
-          <section class="detail-section">
-            <h2 class="section-heading">Common Questions</h2>
-            <ul class="question-list">${questionsHTML}</ul>
-          </section>
-
-          <section class="detail-section">
-            <h2 class="section-heading">Gotchas &amp; Nuances</h2>
-            <ul class="gotcha-list">${gotchasHTML}</ul>
-          </section>`;
-      } else {
-        mainSectionsHTML = `
-          <div class="no-summary">
-            <p>Detailed summary coming soon.</p>
-            <p class="text-muted">In the meantime, the takeaway below captures the key insight:</p>
-            <blockquote class="takeaway-quote">${escapeHTML(card.takeaway)}</blockquote>
-          </div>`;
-      }
-
-      contentEl.innerHTML = `
-        <div class="detail-hero">
-          <div class="detail-hero-top">
-            <span class="type-badge" data-type="${escapeAttr(card.type)}">${escapeHTML(card.type)}</span>
-            <span class="detail-topic">${escapeHTML(topicLabel)}</span>
-            <span class="difficulty-badge" title="Difficulty ${escapeAttr(String(card.difficulty))}/5">${difficultyStars(card.difficulty)}</span>
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="https://pushkarkumar-dev.github.io/" class="brand">Pushkar Kumar</a>
+      <button class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-expanded="false">Menu</button>
+      <nav class="nav-links" id="navLinks" aria-label="Primary">
+        <a href="https://pushkarkumar-dev.github.io/#work">Work</a>
+        <a href="https://pushkarkumar-dev.github.io/#lab">Lab</a>
+        <a href="https://pushkarkumar-dev.github.io/#teaching">Teaching</a>
+        <a href="https://pushkarkumar-dev.github.io/#experience">Experience</a>
+        <a href="https://pushkarkumar-dev.github.io/blog.html">Writing</a>
+        <div class="nav-dropdown" id="learnDropdown">
+          <button class="nav-dropdown__trigger" aria-haspopup="true" aria-expanded="false">
+            Learn
+            <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          </button>
+          <div class="nav-dropdown__menu" role="menu">
+            <a href="https://pushkarkumar-dev.github.io/dsa.html" role="menuitem">DSA revision</a>
+            <a href="https://pushkarkumar-dev.github.io/system-design/" role="menuitem">System design</a>
+            <a href="https://pushkarkumar-dev.github.io/system-design-labs/" role="menuitem">Build labs</a>
+            <a href="index.html" role="menuitem" aria-current="page">Concept visualizations</a>
           </div>
-          <h1 class="detail-title">${escapeHTML(card.title)}</h1>
-          <div class="detail-tags">${tagsHTML}</div>
         </div>
+        <a href="https://pushkarkumar-dev.github.io/#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
 
-        <div class="detail-body">
-          <div class="detail-main">
-            ${mainSectionsHTML}
-          </div>
+  <!-- one concept, running -->
+  <main class="bench" id="bench" data-mode="follow" data-tab="follow">
+    <div class="shelf"><a class="back" href="index.html">All concepts</a><h2 id="topic"></h2><nav class="books" id="books" aria-label="Concepts in this topic"></nav></div>
+    <div class="title"><div><h1 id="name">Concept visualizations</h1><p id="rule"></p></div><dl class="facts" id="facts"></dl></div>
 
-          <aside class="detail-sidebar">
+    <section class="stage" aria-label="The picture">
+      <div class="say" id="say"><p id="sayText" aria-live="polite"></p><div class="say-do" id="sayDo" role="group" aria-label="Your choice" hidden></div></div><p class="vh" id="told" role="status"></p>
+      <div class="view" id="view">
+        <canvas id="stage" aria-hidden="true"></canvas>
+        <div class="holds" id="holds" role="group" aria-label="Things you can press in the picture"></div>
+        <div class="card" id="card" hidden role="dialog" aria-labelledby="cardName">
+          <button class="x" id="cardClose" type="button" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+          <h2 id="cardName"></h2><p id="cardWhat"></p><div class="card-do" id="cardDo"></div>
+        </div>
+        <div class="notes" id="notes" hidden></div>
+      </div>
+      <div class="strip">
+        <span class="made" id="made"></span><span class="score" id="score" role="status"></span>
+        <button class="toggle" id="guess" type="button" aria-pressed="false" title="It stops before the interesting moment and asks you what happens next">Guess first</button>
+        <button class="toggle" id="sound" type="button" aria-pressed="false" title="A soft note when something happens">Sound</button>
+      </div>
+    </section>
 
-            <div class="sidebar-card">
-              <h3 class="sidebar-heading">Resources</h3>
-              <div class="source-list">${sourcesHTML}</div>
-            </div>
+    <section class="side" aria-label="About this concept">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Ways to look at this concept">
+        <button role="tab" type="button" id="tabFollow" aria-controls="paneFollow" aria-selected="true">Follow</button><button role="tab" type="button" id="tabBreak" aria-controls="paneBreak" aria-selected="false" tabindex="-1">Break it</button><button role="tab" type="button" id="tabMission" aria-controls="paneMission" aria-selected="false" tabindex="-1">Mission</button><button role="tab" type="button" id="tabShort" aria-controls="paneShort" aria-selected="false" tabindex="-1">In short</button>
+      </div>
+      <div class="pane" id="paneFollow" role="tabpanel" aria-labelledby="tabFollow"><ol class="parts" id="parts"></ol></div>
+      <div class="pane" id="paneBreak" role="tabpanel" aria-labelledby="tabBreak" hidden></div>
+      <div class="pane read quest" id="paneMission" role="tabpanel" aria-labelledby="tabMission" hidden></div>
+      <div class="pane read" id="paneShort" role="tabpanel" aria-labelledby="tabShort" hidden></div>
+      <div class="pane read" id="paneMore" role="region" aria-label="Read more" hidden></div>
+      <button class="read-on" id="more" type="button" aria-expanded="false" aria-controls="paneMore"></button>
+    </section>
 
-${card.rounds && card.rounds.length > 0 ? `
-            <div class="sidebar-card">
-              <h3 class="sidebar-heading">Rounds</h3>
-              <div class="round-badges">${roundsHTML}</div>
-            </div>` : ''}
+    <div class="deck" id="deck">
+      <div class="time" id="deckFollow">
+        <button class="btn main" id="play" type="button">Play</button>
+        <button class="btn" id="prev" type="button" aria-label="One step back"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M14 2v14L5 9zM3 2h2.4v14H3z"/></svg></button>
+        <button class="btn" id="next" type="button" aria-label="One step on"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2v14l9-7zM12.6 2H15v14h-2.4z"/></svg></button>
+        <div class="track"><div class="marks" id="marks"></div><input id="scrub" type="range" min="0" value="0" aria-label="Step" /></div>
+        <span class="count" id="count"></span>
+        <button class="btn" id="jump" type="button" title="Go to the next moment something surprising happens">Next surprise</button>
+        <button class="btn" id="speed" type="button">Speed: normal</button>
+      </div>
+      <form class="inputs" id="inputs" hidden></form>
+      <div class="load" id="deckBreak" hidden><div class="dials" id="dials"></div><div class="state"><dl class="meters" id="meters"></dl><button class="btn" id="runOn" type="button" hidden>Let it run on</button><button class="btn" id="reset" type="button">Reset</button></div></div>
+      <div class="these" id="these" hidden></div>
+    </div>
+  </main>
+  <noscript><p style="padding: 0 24px">This page runs a small simulation in your browser, so it needs JavaScript.</p></noscript>
 
-          </aside>
-        </div>`;
-
-      // Show content
-      loadingEl.style.display = 'none';
-      contentEl.style.display = '';
-
-    }
-
-    main().catch(err => {
-      console.error(err);
-      document.getElementById('loading').style.display = 'none';
-      const errorEl = document.getElementById('error');
-      errorEl.style.display = '';
-      errorEl.textContent = 'An error occurred loading this card.';
-    });
-  </script>
+  <script type="module" src="run/nav.js"></script>
+  <script type="module" src="run/bench.js"></script>
 </body>
 </html>
