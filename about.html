@@ -1,60 +1,66 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>About — Concept Viz</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <meta charset="utf-8" />
+  <style>@view-transition { navigation: auto; }</style><!-- here and not only in run.css: without a cache the page can be shown before that file is applied, and the change of page jumps -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1118" />
+  <title>About the concept visualizations. Pushkar Kumar</title>
+  <meta name="description" content="What the concept visualizations are, and why I make them in public." />
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='10' fill='%23FFC628'/%3E%3Ctext x='50' y='70' font-family='Arial,sans-serif' font-size='62' font-weight='800' text-anchor='middle' fill='%2315202B'%3EP%3C/text%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="run/run.css" />
+  <link rel="stylesheet" href="run/about.css" />
 </head>
 <body>
-  <nav class="nav">
-    <a href="index.html" class="nav-brand">Concept Viz</a>
-    <div class="nav-links">
-      <a href="index.html" class="nav-link">Cards</a>
-      <a href="about.html" class="nav-link">About</a>
-    </div>
-  </nav>
 
-  <div class="site-main">
-    <div class="page-hero">
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="https://pushkarkumar-dev.github.io/" class="brand">Pushkar Kumar</a>
+      <button class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-expanded="false">Menu</button>
+      <nav class="nav-links" id="navLinks" aria-label="Primary">
+        <a href="https://pushkarkumar-dev.github.io/#work">Work</a>
+        <a href="https://pushkarkumar-dev.github.io/#lab">Lab</a>
+        <a href="https://pushkarkumar-dev.github.io/#teaching">Teaching</a>
+        <a href="https://pushkarkumar-dev.github.io/#experience">Experience</a>
+        <a href="https://pushkarkumar-dev.github.io/blog.html">Writing</a>
+        <div class="nav-dropdown" id="learnDropdown">
+          <button class="nav-dropdown__trigger" aria-haspopup="true" aria-expanded="false">
+            Learn
+            <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          </button>
+          <div class="nav-dropdown__menu" role="menu">
+            <a href="https://pushkarkumar-dev.github.io/dsa.html" role="menuitem">DSA revision</a>
+            <a href="https://pushkarkumar-dev.github.io/system-design/" role="menuitem">System design</a>
+            <a href="https://pushkarkumar-dev.github.io/system-design-labs/" role="menuitem">Build labs</a>
+            <a href="index.html" role="menuitem">Concept visualizations</a>
+          </div>
+        </div>
+        <a href="https://pushkarkumar-dev.github.io/#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="about">
+    <div class="about-words">
       <h1>What is this?</h1>
-      <p class="hero-sub">A personal learning OS. Not a blog.</p>
+      <p class="pitch">Pick an idea behind fast and reliable systems and watch it run in your browser: guess what happens next, then try to break it.</p>
+      <p>I started this to learn these ideas properly, and I keep it public because that forces me to get them right.</p>
+      <p>What moves here are simulations in slow motion, and every page says what is simulated. The missions you solve and the notes you write stay in your browser.</p>
+      <a class="btn main" href="index.html" id="all">See all concepts</a>
     </div>
+    <a class="tile" id="tile" href="card.html?id=raft-consensus">
+      <canvas id="pic" aria-hidden="true"></canvas>
+      <span class="tile-text"><b>Raft</b><small>Five servers, and the network breaks. Who is in charge?</small></span>
+    </a>
+  </main>
 
-    <main class="content-area" style="max-width: 680px;">
-      <section style="display: flex; flex-direction: column; gap: 24px; color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.8;">
-        <p>Each card is either a link to the best existing resource on a topic — with a one-line takeaway written in my own words — or an original interactive animation I built because the existing material was weak.</p>
-        <p>The site exists because publishing is a forcing function. There's no audience optimization, no comments, no SEO. It's public only so that the act of posting forces quality.</p>
-        <p>Confidence levels (<span style="color: var(--confidence-shaky)">●</span> shaky, <span style="color: var(--confidence-solid)">●</span> solid, <span style="color: var(--confidence-can-teach)">●</span> can-teach) are stored locally in your browser. Nothing leaves your device.</p>
-
-        <div style="border-left: 2px solid var(--border); padding-left: 16px; margin-top: 8px;">
-          <p style="margin: 0; font-style: italic; color: var(--text-muted);">"Anyone with all 250 cards at can-teach is a fictional character. Pick depth over completeness."</p>
-        </div>
-
-        <div>
-          <h2 style="font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); margin-bottom: 12px;">Topics covered</h2>
-          <ul style="list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px;">
-            <li>Consensus &amp; Coordination — RAFT, Paxos, leader election</li>
-            <li>Replication &amp; Consistency — linearizability, CRDTs, CAP</li>
-            <li>Storage Engines — LSM trees, B-trees, WAL, MVCC</li>
-            <li>Networking — TCP, QUIC/HTTP3, congestion control</li>
-            <li>Caching &amp; Coherence — MESI, CDN, distributed invalidation</li>
-            <li>Concurrency — memory ordering, lock-free, async I/O</li>
-            <li>Capacity &amp; Performance — Amdahl, Little's Law, queueing</li>
-            <li>Reliability Patterns — circuit breakers, chaos engineering</li>
-            <li>Data Systems — DDIA, Kafka, CDC, OLAP</li>
-            <li>ML Systems — RAG, distributed training, LLM serving</li>
-          </ul>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <footer>
-    <span>← <a href="https://pushkarkumar-dev.github.io/" class="text-accent">portfolio</a></span>
-  </footer>
+  <script type="module" src="run/nav.js"></script>
+  <script type="module" src="run/about.js"></script>
 </body>
 </html>

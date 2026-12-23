@@ -46,7 +46,7 @@
   </header>
 
   <!-- one concept, running -->
-  <main class="bench" id="bench" data-mode="follow" data-tab="follow">
+  <main class="bench reads" id="bench" data-mode="follow" data-tab="read">
     <div class="shelf"><a class="back" href="index.html">All concepts</a><h2 id="topic"></h2><nav class="books" id="books" aria-label="Concepts in this topic"></nav></div>
     <div class="title"><div><h1 id="name">Concept visualizations</h1><p id="rule"></p></div><dl class="facts" id="facts"></dl></div>
 
@@ -70,14 +70,14 @@
 
     <section class="side" aria-label="About this concept">
       <div class="tabs" id="tabs" role="tablist" aria-label="Ways to look at this concept">
-        <button role="tab" type="button" id="tabFollow" aria-controls="paneFollow" aria-selected="true">Follow</button><button role="tab" type="button" id="tabBreak" aria-controls="paneBreak" aria-selected="false" tabindex="-1">Break it</button><button role="tab" type="button" id="tabMission" aria-controls="paneMission" aria-selected="false" tabindex="-1">Mission</button><button role="tab" type="button" id="tabShort" aria-controls="paneShort" aria-selected="false" tabindex="-1">In short</button>
+        <button role="tab" type="button" id="tabRead" aria-controls="paneRead" aria-selected="true">Read</button><button role="tab" type="button" id="tabFollow" aria-controls="paneFollow" aria-selected="false" tabindex="-1">Follow</button><button role="tab" type="button" id="tabBreak" aria-controls="paneBreak" aria-selected="false" tabindex="-1">Break it</button><button role="tab" type="button" id="tabMission" aria-controls="paneMission" aria-selected="false" tabindex="-1">Mission</button>
       </div>
-      <div class="pane" id="paneFollow" role="tabpanel" aria-labelledby="tabFollow"><ol class="parts" id="parts"></ol></div>
+      <div class="pane" id="paneFollow" role="tabpanel" aria-labelledby="tabFollow" hidden><ol class="parts" id="parts"></ol></div>
       <div class="pane" id="paneBreak" role="tabpanel" aria-labelledby="tabBreak" hidden></div>
       <div class="pane read quest" id="paneMission" role="tabpanel" aria-labelledby="tabMission" hidden></div>
-      <div class="pane read" id="paneShort" role="tabpanel" aria-labelledby="tabShort" hidden></div>
+      <div class="pane read" id="paneRead" role="tabpanel" aria-labelledby="tabRead"></div>
       <div class="pane read" id="paneMore" role="region" aria-label="Read more" hidden></div>
-      <button class="read-on" id="more" type="button" aria-expanded="false" aria-controls="paneMore"></button>
+      <button class="read-on" id="more" type="button"></button>
     </section>
 
     <div class="deck" id="deck">

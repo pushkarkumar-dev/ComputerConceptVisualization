@@ -23,10 +23,20 @@ function head(card, cards, topics, made) {
 }
 let list = [];      // all cards, for the names of the others
 const nextLink = (from) => { const n = nextOf(from), name = brief(list.find((c) => c.id === n.id)?.title || ''); return `<a class="next-one" href="${href(n.id)}">${n.ask ? `Next: ${esc(name)}<b>${esc(n.ask)}</b>` : `Next<b>${esc(name)}</b>`}</a>`; };
+/* "Read", the first tab: the whole explanation, from zero */
+const point = (k) => rich(k.replace(/^([^:.*]{3,44}): (\S)/, (_, a, b) => `**${a}.** ${b.toUpperCase()}`));
+function readPane(note) {
+  const box = $('paneRead'), st = note.start, more = $('paneMore'), first = document.createElement('div'), last = document.createElement('div');
+  first.innerHTML = `<h2>New to this? Start here</h2>${st.text.map((t) => `<p>${rich(t)}</p>`).join('')}<h2>The words in the picture</h2><dl class="terms">${st.words.map(([w, m]) => `<div><dt>${esc(w).replace(/_/g, '_<wbr>')}</dt><dd>${rich(m)}</dd></div>`).join('')}</dl><h2>How it works</h2><ul>${note.key_concepts.map((k) => `<li>${point(k)}</li>`).join('')}</ul>`;
+  const at = [...box.querySelectorAll('h2')], idea = at.find((h) => h.textContent === 'The idea'); idea.textContent = 'To remember'; const wrong = at.find((h) => h.textContent === 'What people get wrong'); idea.before(wrong, wrong.nextElementSibling);
+  last.innerHTML = more.innerHTML; more.innerHTML = ''; box.prepend(...first.childNodes); (box.querySelector('.next-one') || box.querySelector('.know')).before(...last.childNodes);
+  /* what a beginner needs stays open, the rest is one line each */
+  [...box.children].filter((e) => e.tagName === 'H2').slice(2).forEach((h) => { const d = document.createElement('details'), t = document.createElement('summary'); d.className = 'part-of'; d.open = h.textContent === 'How it works'; t.textContent = h.textContent; h.before(d); d.append(t); for (let e = h.nextElementSibling; e && !e.matches('h2, .next-one, .know'); e = h.nextElementSibling) d.append(e); h.remove(); });
+}
 function shortPane(note, made) {
-  $('paneShort').innerHTML = `<h2>The idea</h2><p>${rich(note.gist)}</p><h2>What people get wrong</h2><ul>${note.gotchas.map((g) => `<li>${rich(g)}</li>`).join('')}</ul><h2>In an interview</h2><p>${rich(note.interview_angle)}</p>${made ? nextLink(id) : ''}
+  $('paneRead').innerHTML = `<h2>The idea</h2><p>${rich(note.gist)}</p><h2>What people get wrong</h2><ul>${note.gotchas.map((g) => `<li>${rich(g)}</li>`).join('')}</ul><h2>In an interview</h2><p>${rich(note.interview_angle)}</p>${made ? nextLink(id) : ''}
     <div class="know"><p>How well do you know it? Kept in this browser only.</p><div class="either" role="group" aria-label="How well do you know it?">${LEVELS.map(([k, t]) => `<button type="button" data-level="${k}" aria-pressed="false">${t}</button>`).join('')}</div><textarea rows="2" aria-label="Your notes" placeholder="Your notes" hidden></textarea><p role="status"></p></div>`;
-  const box = $('paneShort').querySelector('.know'), t = box.querySelector('textarea'), show = () => { const r = reviews()[id]; box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(r?.confidence === b.dataset.level))); t.hidden = !r; if (r) { t.value = r.notes || ''; box.lastElementChild.textContent = `Last reviewed on ${new Date(r.last_reviewed + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`; } };
+  const box = $('paneRead').querySelector('.know'), t = box.querySelector('textarea'), show = () => { const r = reviews()[id]; box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(r?.confidence === b.dataset.level))); t.hidden = !r; if (r) { t.value = r.notes || ''; box.lastElementChild.textContent = `Last reviewed on ${new Date(r.last_reviewed + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`; } };
   box.onclick = (e) => { const b = e.target.closest('[data-level]'); if (b) { review(id, b.dataset.level, t.value); show(); } }; t.onchange = () => { review(id, reviews()[id].confidence, t.value); show(); }; show();
 }
 function morePane(card, note) {
@@ -41,10 +51,10 @@ const others = (cards, topic, most) => { const at = (x) => cards.find((c) => c.i
 
 /* ---------- a concept that has notes, but no picture ---------- */
 function plain(card, note, cards) {
-  root.classList.add('plain'); $('rule').hidden = true; const v = $('view'); v.tabIndex = 0; v.setAttribute('role', 'region'); v.setAttribute('aria-label', 'What to know'); $('sayText').innerHTML = rich(card.takeaway); $('notes').hidden = false; $('notes').innerHTML = `<h2>What to know</h2><ul>${note.key_concepts.map((k) => `<li>${rich(k)}</li>`).join('')}</ul>`;
-  $('paneFollow').hidden = true; $('paneShort').hidden = false; $('deckFollow').hidden = true; $('these').hidden = false;
+  root.classList.remove('reads'); root.classList.add('plain'); $('rule').hidden = true; const v = $('view'); v.tabIndex = 0; v.setAttribute('role', 'region'); v.setAttribute('aria-label', 'What to know'); $('sayText').innerHTML = rich(card.takeaway); $('notes').hidden = false; $('notes').innerHTML = `<h2>What to know</h2><ul>${note.key_concepts.map((k) => `<li>${rich(k)}</li>`).join('')}</ul>`;
+  $('paneFollow').hidden = true; $('paneRead').hidden = false; $('deckFollow').hidden = true; $('these').hidden = false;
   $('these').innerHTML = `<span>These move:</span>${others(cards, card.topic, 5)}`; $('tabs').hidden = true;
-  const more = (open) => { $('paneShort').hidden = open; $('paneMore').hidden = !open; root.dataset.tab = open ? 'more' : 'follow'; $('more').setAttribute('aria-expanded', String(open)); $('more').innerHTML = open ? 'Back to the short version' : `Read more <span>${$('more').dataset.rest}</span>`; };
+  const more = (open) => { $('paneRead').hidden = open; $('paneMore').hidden = !open; root.dataset.tab = open ? 'more' : 'follow'; $('more').setAttribute('aria-expanded', String(open)); $('more').innerHTML = open ? 'Back to the short version' : `Read more <span>${$('more').dataset.rest}</span>`; };
   $('more').onclick = () => more($('paneMore').hidden); more(false); window.__ready = true;
 }
 /* ---------- a concept that runs ---------- */
@@ -79,7 +89,7 @@ function bench(card, note, made) {
   /* ---------- follow ---------- */
   const icon = () => { const over = ended && ch === scene.chapters.length - 1; $('play').innerHTML = asking ? ICON.play + 'Skip' : playing ? ICON.pause + 'Pause' : ICON.play + (over ? 'Again' : 'Play'); };
   function play(on) {
-    if (asking) { if (on) skip(); return; }
+    if (intro && on) { watch(); return; } if (asking) { if (on) skip(); return; }
     if (on && ended) { if (ch === scene.chapters.length - 1) { given.clear(); chapter(0); } else chapter(ch + 1); }
     playing = on; $('sayText').setAttribute('aria-live', on ? 'off' : 'polite'); icon();
   }
@@ -90,9 +100,15 @@ function bench(card, note, made) {
     const why = !ok && pick !== null && q.options[pick].no ? esc(q.options[pick].no) + ' ' : ''; say((pick === null ? '' : `<b class="${ok ? 'ok' : 'no'}">${ok ? HEARD.ok : HEARD.no}</b> `) + why + text);
   }
   function go(n, { instant = calm.matches, on = null } = {}) {
-    asking = null; ended = false; bet = on; rolling(); act(); i = clamp(n, 0, steps().length - 1); landed = instant; age = 0; idle = 0; mute = instant; scene.follow(ch, i, instant); if (instant) pen.jump(); mute = false;
+    if (intro) { intro = null; foot(); } asking = null; ended = false; bet = on; rolling(); act(); i = clamp(n, 0, steps().length - 1); landed = instant; age = 0; idle = 0; mute = instant; scene.follow(ch, i, instant); if (instant) pen.jump(); mute = false;
     if (!instant) sound.step(.15 + .7 * i / Math.max(1, steps().length - 1), now().key ? 'bright' : 'plain'); speak(); rows(); deck(); wait = reading(); if (instant) settle(true); icon();
   }
+  /* While somebody reads what it is about, the picture goes through its first steps again and again, without questions and without a sound,
+     under one sentence that stays. Any control ends that, and "Now watch it" begins at the beginning */
+  let intro = null;
+  function quietly() { const l = scene.chapters[0].steps, n = l.findIndex((s) => s.ask || s.bad); chapter(0); playing = false; intro = { k: 0, n: clamp(n < 0 ? l.length : n, 1, 3), wait: 1100 }; mute = true; say(rich(note.start.see)); icon(); }
+  function round(ms) { idle = 0; scene.tick(ms / 1000); if (scene.rest && (intro.wait -= ms) < 0) { intro.k = (intro.k + 1) % intro.n; intro.wait = intro.k === intro.n - 1 ? 2000 : 1100; scene.follow(0, intro.k, false); } }
+  const watch = () => { intro = null; mute = false; tab('Follow'); wide = 0; room(); chapter(0); play(!calm.matches); };
   const reading = () => 1500 + $('sayText').textContent.length * 36;
   /* the picture of this step has come to rest */
   function settle(quiet) {
@@ -116,7 +132,7 @@ function bench(card, note, made) {
   /* ---------- guess first ---------- */
   const tally = () => { const l = [...given.values()].filter((x) => x !== null); $('score').textContent = guess && l.length ? `${l.filter(Boolean).length} of ${l.length} right` : ''; };
   function ask(n) {
-    const q = steps()[n].ask; asking = { n, q }; act(); $('sayText').setAttribute('aria-live', 'polite'); say(rich(val(q.q))); act(...q.options.map((o, k) => [o.t || o, () => answer(k), k + 1])); icon(); rolling(patient || !playing ? null : $('play'), 15000, skip); lift();
+    if (intro) { intro = null; mute = false; foot(); } const q = steps()[n].ask; asking = { n, q }; act(); $('sayText').setAttribute('aria-live', 'polite'); say(rich(val(q.q))); act(...q.options.map((o, k) => [o.t || o, () => answer(k), k + 1])); icon(); rolling(patient || !playing ? null : $('play'), 15000, skip); lift();
   }
   /* on a phone the answers make the deck higher: the page moves up a little, so that the whole picture stays in sight */
   function lift() { if (!small.matches) return; const y = (e) => $(e).getBoundingClientRect(), need = Math.ceil(y('view').bottom - y('deck').top) + 2; if (need > 2 && y('say').top > need) scrollBy({ top: need, behavior: glide() }); }
@@ -183,16 +199,19 @@ function bench(card, note, made) {
   const close = () => { const k = $('card'), had = k.contains(document.activeElement); k.hidden = true; if (had) ([...$('holds').children].find((b) => b.dataset.id === opener) || $('tabBreak')).focus({ preventScroll: true }); }; $('cardClose').onclick = close;
 
   /* ---------- tabs ---------- */
-  const TABS = ['Follow', 'Break', 'Mission', 'Short'], toStage = () => { if (phone()) $('say').parentNode.scrollIntoView({ block: 'start', behavior: glide() }); };
+  const TABS = ['Read', 'Follow', 'Break', 'Mission'], toStage = () => { if (phone()) $('say').parentNode.scrollIntoView({ block: 'start', behavior: glide() }); };
+  const foot = () => { $('more').innerHTML = at !== 'Read' ? `Read the explanation <span>${$('more').dataset.rest}</span>` : intro ? 'Now watch it <span>Step by step, and it asks you what happens next</span>' : { follow: 'Go on watching', break: 'Back to Break it', mission: 'Back to the mission' }[mode]; };
   function tab(name) {
-    const was = at; at = name; for (const n of [...TABS, 'More']) { $('pane' + n).hidden = n !== name; const t = $('tab' + n); if (t) { t.setAttribute('aria-selected', String(n === name)); t.tabIndex = n === name || (name === 'More' && n === 'Follow') ? 0 : -1; } } root.dataset.tab = name.toLowerCase(); close();
-    $('more').setAttribute('aria-expanded', String(name === 'More')); $('more').innerHTML = name === 'More' ? 'Close' : `Read more <span>${$('more').dataset.rest}</span>`; if (name === 'More' || name === 'Short') { if (was !== name) $('pane' + name).scrollTop = 0; return; }
-    const next = name.toLowerCase(), old = mode; mode = next; root.dataset.mode = mode; $('deckFollow').hidden = mode !== 'follow'; $('deckBreak').hidden = mode !== 'break'; $('inputs').hidden = mode !== 'break' || !scene.own; $('these').hidden = mode !== 'mission'; if (old === mode) return; rolling(); asking = null; if (form) rehearse(false); mute = false; act(); pen.clear(); map = ''; $('holds').replaceChildren(); sound.quiet();
+    if (intro && name === 'Follow') { watch(); return; } if (intro && name !== 'Read') { intro = null; mute = false; }
+    const was = at; at = name; for (const n of TABS) { $('pane' + n).hidden = n !== name; const t = $('tab' + n); t.setAttribute('aria-selected', String(n === name)); t.tabIndex = n === name ? 0 : -1; } root.dataset.tab = name.toLowerCase(); close();
+    foot(); if (name === 'Read') { if (was !== name) $('pane' + name).scrollTop = 0; return; }
+    const next = name.toLowerCase(), old = mode; mode = next; root.dataset.mode = mode; $('deckFollow').hidden = mode !== 'follow'; $('deckBreak').hidden = mode !== 'break'; $('inputs').hidden = mode !== 'break' || !scene.own; $('these').hidden = mode !== 'mission'; if (old === mode) { if (was === 'Read') up(); return; } rolling(); asking = null; if (form) rehearse(false); mute = false; act(); pen.clear(); map = ''; $('holds').replaceChildren(); sound.quiet();
     if (mode === 'follow') { const n = i; go(n, { instant: true }); play(!calm.matches && !ended); } else playing = false;
     $('sayText').setAttribute('aria-live', mode === 'break' ? 'off' : 'polite');
     if (mode === 'break') { heard = ''; dials.reset(); scene.free(dials.values); after(); } if (mode === 'mission') { trial = null; if (!form) quest(); scene.stand?.(form.values); say(rich(mission.say)); rehearse(true); call(true); }
-    if (innerWidth <= 640) scrollTo({ top: $('tabs').getBoundingClientRect().top + scrollY - 6, behavior: glide() });
+    up();
   }
+  const up = () => { if (innerWidth <= 640) scrollTo({ top: $('tabs').getBoundingClientRect().top + scrollY - 6, behavior: glide() }); };
 
   /* ---------- wiring ---------- */
   $('parts').innerHTML = scene.chapters.map((c, n) => `<li class="part"><button type="button" class="part-head" data-ch="${n}" aria-expanded="false"><i>${n + 1}</i><span><b>${esc(c.name)}</b>${esc(c.hook)}</span></button><ol class="trip">${c.steps.map((s, k) => `<li><button type="button" class="hop" data-at="${n}:${k}"><b>${esc(s.t)}</b><i>What happens here?</i></button></li>`).join('')}</ol></li>`).join('');
@@ -203,11 +222,11 @@ function bench(card, note, made) {
   $('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? .5 : 1; $('speed').textContent = 'Speed: ' + (speed === .5 ? 'slow' : speed === 1 ? 'normal' : 'fast'); };
   $('sound').setAttribute('aria-pressed', String(sound.on)); $('sound').onclick = () => $('sound').setAttribute('aria-pressed', String(sound.toggle()));
   $('guess').setAttribute('aria-pressed', String(guess)); $('guess').onclick = () => setGuess(!guess);
-  $('more').onclick = () => tab(at === 'More' ? (mode === 'follow' ? 'Follow' : mode === 'break' ? 'Break' : 'Mission') : 'More'); TABS.forEach((n) => { $('tab' + n).onclick = () => tab(n); }); if (solved(id)) $('tabMission').insertAdjacentHTML('beforeend', TICK);
+  $('more').onclick = () => tab(at !== 'Read' ? 'Read' : mode === 'follow' ? 'Follow' : mode === 'break' ? 'Break' : 'Mission'); TABS.forEach((n) => { $('tab' + n).onclick = () => tab(n); }); if (solved(id)) $('tabMission').insertAdjacentHTML('beforeend', TICK);
   $('tabs').onkeydown = (e) => { const n = TABS.findIndex((x) => $('tab' + x) === document.activeElement); if (n < 0 || !/Arrow(Left|Right)/.test(e.key)) return; const x = TABS[(n + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]; tab(x); $('tab' + x).focus(); e.preventDefault(); e.stopPropagation(); };
   $('these').innerHTML = `<button class="btn main" type="button" id="tryDeck">Try it</button><span>Your run plays in the picture.</span><button class="btn" type="button">Speed: normal</button>`; $('tryDeck').onclick = tryIt; $('these').lastChild.onclick = (e) => { $('speed').click(); e.currentTarget.textContent = $('speed').textContent; };
   document.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input:not([type=range]), textarea, select, summary')) return; if (e.key === 'Escape') { if (e.defaultPrevented) return; if (!$('card').hidden) close(); else if (at === 'More') { $('more').click(); $('more').focus(); } else if (!document.querySelector('.nav-dropdown.open, #navLinks.open')) location.href = 'index.html'; return; } if (mode !== 'follow' || at === 'More' || at === 'Short') return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input:not([type=range]), textarea, select, summary')) return; if (e.key === 'Escape') { if (e.defaultPrevented) return; if (!$('card').hidden) close(); else if (!document.querySelector('.nav-dropdown.open, #navLinks.open')) location.href = 'index.html'; return; } if (mode !== 'follow' || at === 'Read') return;
     if (e.key === ' ' && !e.target.closest('button, a')) { e.preventDefault(); play(!playing || !!asking); } else if (asking && /^[1-9]$/.test(e.key) && asking.q.options[e.key - 1]) answer(e.key - 1); else if (e.key === 'ArrowRight' && e.target.type !== 'range') on1(); else if (e.key === 'ArrowLeft' && e.target.type !== 'range') back();
   });
   new IntersectionObserver((l) => { seen = l.at(-1).isIntersecting; if (!seen) sound.quiet(); }).observe($('view')); new ResizeObserver(() => { if (pen.fit()) { pen.jump(); idle = 0; map = ''; paint(0); fit(); } }).observe($('view'));
@@ -220,7 +239,7 @@ function bench(card, note, made) {
   function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; if (seen && !document.hidden && !held && pen.w) beat(dt); }
   function beat(dt) {
     const ms = dt * 1000;
-    if (mode === 'follow') {
+    if (intro) { if (!calm.matches) round(ms); } else if (mode === 'follow') {
       if (!landed && !asking) { age += ms * speed; scene.tick(dt * speed); if (scene.rest) settle(); } else if (!asking && playing && !calm.matches) scene.tick(dt * speed);
       if (roll && (playing || asking)) { roll.left -= ms * speed; roll.el.style.setProperty('--r', clamp(100 - roll.left / roll.ms * 100, 0, 100)); if (roll.left <= 0) { const f = roll.fn; rolling(); f(); } } else if (playing && landed && !ended && !asking && (wait -= ms * speed) < 0) onward();
       idle = landed && !playing && !pen.busy ? idle + ms : 0;
@@ -231,7 +250,7 @@ function bench(card, note, made) {
     if (idle < 700 && !rush) paint(dt); if ((facts -= ms) < 0) { facts = 130; $('facts').replaceChildren(...scene.facts().map(([n, x]) => { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = n; b.textContent = x; d.append(a, b); return d; })); }
   }
   let facts = 0, held = false, rush = false; root.dataset.mode = 'follow'; tab('Follow'); chapter(0); room(); pen.fit(); play(!calm.matches);
-  const want = { '#break': 'Break', '#mission': 'Mission', '#short': 'Short' }[location.hash]; if (want) tab(want); requestAnimationFrame(loop);
+  const want = { '#follow': 'Follow', '#break': 'Break', '#mission': 'Mission' }[location.hash]; if (!want) { quietly(); tab('Read'); } else tab(want); requestAnimationFrame(loop);
   window.__ccv = { scene, pen, tab, go, chapter, play, answer, ask, dials, sound, tryIt, jumpTo, get form() { return form; }, get trial() { return trial; }, get mode() { return mode; }, get at() { return [ch, i]; }, get rest() { return landed; }, get asking() { return asking; }, setGuess, speed: (x) => { speed = x; }, hold: (x = true) => { held = x; }, run: (s, still) => { const n = Math.round(s * 60); for (let k = 0; k < n; k++) { rush = still || k < n - 75; if (rush) idle = 0; beat(1 / 60); } rush = false; } }; window.__ready = true;
 }
 
@@ -240,5 +259,5 @@ const font = document.fonts?.load ? Promise.race([document.fonts.load('600 18px 
 Promise.all([get('cards'), get('summaries'), get('topics'), Object.hasOwn(SCENES, id) ? SCENES[id]().then((m) => m.default).catch((e) => { console.warn(`${id} has no picture: ${e.message}`); return null; }) : null, font]).then(([cards, notes, topics, made]) => {
   list = cards; const card = cards.find((c) => c.id === id), note = notes[id];
   if (!card || !note) { document.title = 'Not here. Concept visualizations'; $('name').textContent = 'There is no concept at this address'; $('rule').textContent = 'The link may be old, or a letter is missing.'; $('topic').hidden = $('books').hidden = true; $('sayText').innerHTML = 'Take one of these, or go back to <a href="index.html">all concepts</a>.'; root.classList.add('plain', 'lost'); $('deckFollow').hidden = $('more').hidden = $('paneFollow').hidden = $('tabs').hidden = true; $('notes').hidden = false; $('notes').innerHTML = `<div class="these">${others(cards, '', 6)}</div>`; window.__ready = true; return; }
-  head(card, cards, topics, made); shortPane(note, made); morePane(card, note); if (made) bench(card, note, made); else plain(card, note, cards);
+  head(card, cards, topics, made); shortPane(note, made); morePane(card, note); if (made) readPane(note); if (made) bench(card, note, made); else plain(card, note, cards);
 }).catch((e) => { console.error(e); $('sayText').textContent = 'This page could not load its data. Try again in a moment.'; });

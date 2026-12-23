@@ -1,5 +1,35 @@
 {
   "raft-consensus": {
+    "start": {
+      "see": "Five servers and no leader. Who speaks first?",
+      "text": [
+        "To be safe, several servers keep the same list of changes. But servers crash, and messages get lost. Who decides what comes next in the list?",
+        "**Raft** does it with an election. The servers choose a leader, and the leader writes the list. If it falls silent, the others notice and elect a new one. A change counts when more than half of them have it.",
+        "Think of a group on a hike. One leads. If that person is gone, the group picks a new one. A few who got lost cannot decide for everybody."
+      ],
+      "words": [
+        [
+          "Term",
+          "The time of one leader. Every election starts a new one, with the next number."
+        ],
+        [
+          "Vote",
+          "Every server has one in each term."
+        ],
+        [
+          "Ring",
+          "The time that a server still waits before it wants to lead."
+        ],
+        [
+          "Log",
+          "The list of changes that all of them should have."
+        ],
+        [
+          "Majority",
+          "More than half. Here that is three of five."
+        ]
+      ]
+    },
     "gist": "Raft keeps a group of servers in agreement about one list of writes, the log. One server leads. It takes every write, sends copies to the others and commits an entry of its own term once a majority has it. Older entries are committed with it. If the leader dies, the others elect a new one.",
     "key_concepts": [
       "Leader election: every server waits for a random time. The first one that hears no leader asks for votes, and it needs a majority. A server has one vote per term, so a term has one leader at most.",
@@ -39,6 +69,36 @@
     ]
   },
   "paxos-made-simple": {
+    "start": {
+      "see": "A wants tea, and asks five servers for a promise.",
+      "text": [
+        "Several servers have to agree on one thing, for example who is in charge. Each of them can crash, and messages can get lost. Still they must never decide two different things.",
+        "**Paxos** is a famous way to do that. First a server asks: will you listen to me? If more than half say yes, it makes its proposal. If it hears that there was one before, it has to take that one over.",
+        "Think of friends who choose a restaurant by message. When most have said yes to one place, it stays, even if some have not read anything yet."
+      ],
+      "words": [
+        [
+          "A and B",
+          "Two servers with a wish. They are called proposers."
+        ],
+        [
+          "Number",
+          "Every try has one, and the higher number counts."
+        ],
+        [
+          "Promised",
+          "This server refuses everything with a lower number."
+        ],
+        [
+          "Accepted",
+          "This server has taken the value."
+        ],
+        [
+          "Majority",
+          "More than half. Here that is three of five."
+        ]
+      ]
+    },
     "gist": "Several servers agree on one value, although machines crash and messages get lost. A proposer takes a number and asks for promises. With three of five it may send a value: the one it has heard of, or its own if there is none. When three servers have accepted it, the value is final.",
     "key_concepts": [
       "Prepare and promise: a proposer takes a number that nobody else uses and asks all servers. Each one promises to refuse lower numbers, and reports the last value it has accepted, if there is one.",
@@ -68,6 +128,32 @@
     "mine": []
   },
   "crdt": {
+    "start": {
+      "see": "Three phones without a network, and each one counts its own likes.",
+      "text": [
+        "Some apps work without the internet. You change a note on the train, and somebody else changes the same note at home. Later both are online again. Whose version counts?",
+        "A **CRDT** is a way to keep data so that nobody has to decide that. The changes can be put together in any order, and everybody ends up with the same. The letters stand for conflict-free replicated data type.",
+        "Think of counting people at three doors. Everybody has their own sheet, and in the end you add up the sheets."
+      ],
+      "words": [
+        [
+          "Copy",
+          "Each phone has the data and can change it alone."
+        ],
+        [
+          "Offline",
+          "Without a network."
+        ],
+        [
+          "Merge",
+          "To make one out of two copies."
+        ],
+        [
+          "Conflict",
+          "Two changes that do not fit together."
+        ]
+      ]
+    },
     "gist": "Several copies of the same data change on their own, also without a network, and merge later. A CRDT is built so that nobody has to decide a conflict. All copies that have heard of the same changes show the same, no matter in which order the changes came.",
     "key_concepts": [
       "State-based: a copy sends everything it has, and the receiver merges it. The merge gives the same result in any order, in any grouping, and when something comes twice.",
@@ -108,6 +194,32 @@
     ]
   },
   "vector-clocks": {
+    "start": {
+      "see": "Every server has a clock of its own. Can you trust them?",
+      "text": [
+        "Two people change the same thing on two servers. Which change came first? To compare the times sounds easy. But each server has its own clock, and no two of them show exactly the same.",
+        "**Vector clocks** do not need the time. Each server counts its events and sends its counters along with every message. The counters tell you if one event could know of the other, or if both happened on their own.",
+        "Think of a reply that quotes the message before it. You know the order without a look at the date."
+      ],
+      "words": [
+        [
+          "Event",
+          "Something happens on a server. A message is sent, or one comes in."
+        ],
+        [
+          "Counter",
+          "How many events of a server are known so far."
+        ],
+        [
+          "Lamport timestamp",
+          "The simpler way, with one counter for all."
+        ],
+        [
+          "At the same time",
+          "Neither of two events could know of the other. Also called concurrent."
+        ]
+      ]
+    },
     "gist": "Clocks on different servers disagree, so the time on an event does not prove what came first. A Lamport timestamp counts events and never contradicts cause and effect. A vector clock keeps one counter for each server. Compare two of them place by place and you know: before, after, or at the same time.",
     "key_concepts": [
       "Happens before: A could have influenced B. Either A came earlier on the same server, or A sent the message that B received, or there is a chain of such steps from A to B. Without a chain, the two happened at the same time.",
@@ -148,6 +260,32 @@
     ]
   },
   "linearizability-vs-serializability": {
+    "start": {
+      "see": "Two people, one number, and every request takes a while.",
+      "text": [
+        "Many people use a database at the same time. What may each of them see? Two long words are two different promises, and they are often mixed up.",
+        "**Linearizable** is about single requests and the clock: once a change is done, everybody sees it. **Serializable** is about several steps that belong together: it looks as if one person had worked after the other.",
+        "Think of a shopping list that two people share. The first promise: what I have crossed out is crossed out for you too. The second: it is as if you had the list to yourself while you work on it."
+      ],
+      "words": [
+        [
+          "Read",
+          "Somebody asks for the number."
+        ],
+        [
+          "Write",
+          "Somebody changes the number."
+        ],
+        [
+          "Bar",
+          "The time from the request to its answer."
+        ],
+        [
+          "Transaction",
+          "Several reads and writes that belong together."
+        ]
+      ]
+    },
     "gist": "Both words promise that many users at the same time do no harm, and they mean different things. Linearizable looks at single requests and the clock. Serializable looks at whole transactions and asks for some order. So an old answer can be serializable, and two fresh answers can add up to nonsense.",
     "key_concepts": [
       "Linearizable: every request seems to happen in one moment between its start and its answer. So a read that starts after a write was answered gets that write or a newer one. It feels as if there were only one copy.",
@@ -176,6 +314,32 @@
     "mine": []
   },
   "leader-follower-model": {
+    "start": {
+      "see": "A takes all the orders, and B and C copy them.",
+      "text": [
+        "If a shop keeps its data on one machine and that one breaks, the shop is closed. So it uses several machines with the same data. But if each of them takes orders, their lists soon differ.",
+        "A common answer: one machine is the **leader**, and only that one takes changes. The **followers** copy its list, in the same order. If the leader breaks, one of them takes over.",
+        "Think of a teacher who writes on the board while the class copies it. Everybody has the same text, some a line later."
+      ],
+      "words": [
+        [
+          "Leader",
+          "Takes all changes and gives them numbers."
+        ],
+        [
+          "Follower",
+          "Copies the leader. It can be a little behind."
+        ],
+        [
+          "Saved",
+          "The answer to the customer: your order is in the list."
+        ],
+        [
+          "Failover",
+          "A follower becomes the new leader."
+        ]
+      ]
+    },
     "gist": "One machine, the leader, takes all writes and gives them an order. The followers copy it, and can answer reads. PostgreSQL, MySQL and MongoDB can all work like this. The hard part is the day on which the leader is silent: somebody has to take over, but only one, and what had not been copied yet is lost.",
     "key_concepts": [
       "Leader: the one machine that takes writes. It gives every write its place in the list. Other names are primary and master.",
@@ -205,6 +369,32 @@
     "mine": []
   },
   "distributed-locks": {
+    "start": {
+      "see": "Two workers want to change the same file.",
+      "text": [
+        "Two programs on two computers want to change the same file. If both do it at once, one change wipes out the other, and nobody notices.",
+        "So they use a **lock**: only the one who has it may write. Between computers that is hard, because the one with the lock can crash or freeze. So the lock ends by itself after a while, and that brings a new problem.",
+        "Think of a meeting room that is yours for one hour. If you fall asleep in there, the next group comes in while you still think that it is yours."
+      ],
+      "words": [
+        [
+          "Worker",
+          "A program that wants to change the file."
+        ],
+        [
+          "Lock",
+          "The permission to write. Only one can have it."
+        ],
+        [
+          "Lease",
+          "A lock that ends by itself after some time."
+        ],
+        [
+          "Token",
+          "A number that grows with every lock. It shows which lock is old."
+        ]
+      ]
+    },
     "gist": "A distributed lock lets one process at a time change something that many machines share. It has a time limit, so that a crash cannot block everybody. The price: a process that stands still for too long loses the lock and does not notice. Where that can damage data, the storage has to check a number.",
     "key_concepts": [
       "Time limit: the lock opens by itself after some seconds, or a dead owner would keep it for ever. Other names are lease, session timeout and TTL.",
@@ -245,6 +435,36 @@
     ]
   },
   "two-phase-commit": {
+    "start": {
+      "see": "One payment, three databases: all of them save it, or none.",
+      "text": [
+        "Anna sends money to Ben. Her account is in one database, his is in another. Both have to change. If only one does, money has vanished or come out of nowhere.",
+        "**Two-phase commit** makes them act together. One machine asks all of them: can you do it? Only when everybody has said yes does it say: then do it. If one says no, nobody does anything.",
+        "Think of a wedding. Both are asked, one after the other. It counts only when both have said yes."
+      ],
+      "words": [
+        [
+          "Coordinator",
+          "Asks everybody, and then decides."
+        ],
+        [
+          "Prepared",
+          "This database has promised that it can. It may not back out alone."
+        ],
+        [
+          "Commit",
+          "The change counts from now on."
+        ],
+        [
+          "Log",
+          "A list on disk. What is written there survives a crash."
+        ],
+        [
+          "Locked",
+          "Nobody else can change this row until it is decided."
+        ]
+      ]
+    },
     "gist": "One transaction, several databases: all of them save it, or none. The coordinator asks everybody to prepare. A yes is a promise, kept on disk, and the rows stay locked. When all have said yes, the coordinator writes commit into its log, and that line is final. If it dies before it tells anybody, the databases wait.",
     "key_concepts": [
       "Prepare: each database writes the change to its disk, locks its rows and votes. A yes is a promise. It can still commit after a crash, and it may no longer abort on its own.",
@@ -280,6 +500,36 @@
     ]
   },
   "sync-async-replication": {
+    "start": {
+      "see": "Every change is kept on two machines, so that one of them can break.",
+      "text": [
+        "**Replication** means keeping the same data on more than one machine. If one breaks, another still has it.",
+        "But when may an app tell you **saved**? It can tell you at once and make the copy a moment later. That is fast, but a crash in between can lose your change. This is called **asynchronous**. Or it waits until the copy has your change too. That is safer, but every save takes longer. This is called **synchronous**.",
+        "Think of two notebooks, yours and a friend's. Do you go on while your friend still copies the last line, or do you wait for a nod?"
+      ],
+      "words": [
+        [
+          "Write",
+          "A change that has to be saved, for example a new order."
+        ],
+        [
+          "Client",
+          "The app that sends the write and waits for the answer."
+        ],
+        [
+          "Leader",
+          "The machine that takes every write first."
+        ],
+        [
+          "Copy",
+          "Another machine with the same data. Also called a replica or a follower."
+        ],
+        [
+          "ms",
+          "A millisecond. A thousand of them make one second."
+        ]
+      ]
+    },
     "gist": "One leader takes the writes, and copies follow. The question is when a client hears **saved**. Asynchronous: at once, so the write can exist on one machine only. Synchronous: after the copies have answered, so nothing confirmed is lost, but every write waits for the distance. Semi-synchronous: one copy out of several has to answer.",
     "key_concepts": [
       "Asynchronous: the leader answers from its own disk and sends the copies afterwards. The client waits 1 ms in the picture. Writes that are confirmed and have not left the leader are gone when it dies.",
@@ -309,6 +559,28 @@
     "mine": []
   },
   "eventual-consistency": {
+    "start": {
+      "see": "24 copies know when the concert starts, and one of them hears of a change.",
+      "text": [
+        "Popular data is kept on many machines, so that everybody gets a quick answer. But a change starts on one machine, and the others do not know about it yet.",
+        "**Eventual consistency** accepts that. Every machine answers at once, even if its answer is a little old. The news spreads, and if nothing else changes, all of them say the same in the end.",
+        "Think of a party that starts an hour later. You tell two friends, and they tell others. For a while some still have the old time."
+      ],
+      "words": [
+        [
+          "Copy",
+          "One machine with the same data as the others."
+        ],
+        [
+          "Write",
+          "A change, here the new time of the concert."
+        ],
+        [
+          "Stale",
+          "Old. This copy has not heard of the change yet."
+        ]
+      ]
+    },
     "gist": "Every copy takes reads and writes on its own and answers at once. Changes spread in the background. If nobody writes any more, all copies end up the same. Until then a reader can see new, old and new again, and of two changes at the same time one can disappear.",
     "key_concepts": [
       "The promise: when the writing stops, all copies end up with the same value. There is no time limit, and no error while they differ.",
@@ -349,6 +621,32 @@
     ]
   },
   "read-your-writes": {
+    "start": {
+      "see": "Your comment goes to the leader, and any copy may answer the reload.",
+      "text": [
+        "You write a comment, press Send and see it. You load the page again, and it is gone. A moment later it is back. What happened?",
+        "The site keeps its data on several machines. Your comment went to one of them, and the reload was answered by another one that had not heard of it yet. **Read your writes** is a promise against that: what you wrote yourself, you will see.",
+        "Think of a bank with two branches. You tell one of them your new address, and the next day the other one still has the old one."
+      ],
+      "words": [
+        [
+          "Leader",
+          "The machine that gets every new comment first."
+        ],
+        [
+          "Copy",
+          "Gets everything from the leader, a little later."
+        ],
+        [
+          "Behind",
+          "How many seconds a copy is late."
+        ],
+        [
+          "Reload",
+          "Your page asks again."
+        ]
+      ]
+    },
     "gist": "You post a comment, reload the page, and it is gone: a copy answered that is behind the leader. **Read your writes** is the promise that this never happens to you. It is a promise to one person about their own writes. Everybody else may see them later.",
     "key_concepts": [
       "The problem: writes go to the leader, reloads go to copies, and a copy is always a little behind. Nothing is lost, but it looks lost.",
@@ -376,6 +674,32 @@
     "mine": []
   },
   "cap-pacelc": {
+    "start": {
+      "see": "One account on two machines that tell each other everything.",
+      "text": [
+        "Large apps keep the same data on several machines, often in different cities. That helps when one breaks. But what if all of them work, and only the line between them is cut?",
+        "Now somebody asks one side. It can answer, and may be wrong, because it has not heard the latest. Or it can refuse. The **CAP theorem** says that it cannot be always right and always answer. **PACELC** adds that even with a good line you choose: fast, or always right.",
+        "Think of a couple with one bank account and no signal. Does one of them spend the money without asking?"
+      ],
+      "words": [
+        [
+          "Balance",
+          "The money in the account."
+        ],
+        [
+          "Partition",
+          "The line is cut, and the two sides cannot talk."
+        ],
+        [
+          "Consistent",
+          "Everybody gets the newest value, on both sides."
+        ],
+        [
+          "Available",
+          "Every machine that runs gives an answer."
+        ]
+      ]
+    },
     "gist": "Two sides keep copies of the same data. When the network between them breaks, a side can answer and maybe be wrong, or refuse and stay right. It cannot do both. When the network works, there is still a choice: ask the other side first and be slow, or answer at once and maybe be wrong.",
     "key_concepts": [
       "Consistent, in the words of CAP: all copies together behave like one single copy. Whoever reads sees every write that was done before.",
@@ -411,6 +735,32 @@
     ]
   },
   "lsm-trees": {
+    "start": {
+      "see": "Each write goes to the end of a log and into a sorted table.",
+      "text": [
+        "Some systems have to save new data all the time: messages, clicks, measurements. To look for the right place on the disk each time would be slow.",
+        "An **LSM tree** does not look for it. It collects new data in memory, keeps it sorted, and writes it to disk in one go, as a new file. Later it merges the files, so that reading stays fast.",
+        "Think of the mail in an office. Nobody walks to the cabinet with each letter. You make a sorted pile, put it away in one go, and tidy up the folders now and then."
+      ],
+      "words": [
+        [
+          "Memory",
+          "Fast, but empty after a power cut."
+        ],
+        [
+          "Log",
+          "A list on disk of all writes, as they came. It saves what was only in memory."
+        ],
+        [
+          "Level",
+          "One layer of sorted files on the disk."
+        ],
+        [
+          "Merge",
+          "Several files become one. Also called compaction."
+        ]
+      ]
+    },
     "gist": "An LSM tree never looks for the old value. A write goes to the end of a log and into a sorted table in memory. When the table is full, it goes to disk as one sorted file that never changes. Merges bring the files down level by level and drop old versions. RocksDB, LevelDB and Cassandra work like this.",
     "key_concepts": [
       "Two places for every write: the end of a log on disk, so that a crash loses nothing, and a small sorted table in memory (the memtable). Nobody looks for the old value.",
@@ -449,6 +799,32 @@
     ]
   },
   "write-amplification": {
+    "start": {
+      "see": "You write 100 bytes. How many does the disk write?",
+      "text": [
+        "You change something small, for example a phone number. But a database does not save single letters. It saves whole blocks, so a small change can become a large write. Often the same data is even written more than once.",
+        "How many bytes the disk writes for each byte of yours is the **write amplification**. It costs time, and the memory in an SSD wears out with every write.",
+        "Think of a letter with one mistake. To correct one word, you print the whole page again."
+      ],
+      "words": [
+        [
+          "Byte",
+          "Room for one letter."
+        ],
+        [
+          "KB",
+          "A kilobyte, about a thousand bytes."
+        ],
+        [
+          "Page",
+          "A block of 8 KB that is saved as a whole."
+        ],
+        [
+          "Log",
+          "A list of all changes. It is written first."
+        ]
+      ]
+    },
     "gist": "Write amplification says how many bytes the disk writes for each byte of yours. Change 100 bytes in a page of 8 KB, and 8,192 bytes go out: 82 times. An LSM tree avoids that, but writes each row again in every merge. It costs speed, and flash wears out with every write.",
     "key_concepts": [
       "The sum: bytes the disk writes, divided by bytes you send. If you send 10 MB a second and the disk writes 30 MB a second, it is 3.",
@@ -492,6 +868,32 @@
     ]
   },
   "b-tree-fundamentals": {
+    "start": {
+      "see": "One page with room for four keys, and they are always in order.",
+      "text": [
+        "A database can have millions of rows on its disk. To read all of them for a single one would take far too long.",
+        "A **B-tree** keeps the keys in order, so that a few reads are enough. The page at the top says which page to read next, that one says it again, and soon you are there. Many databases find their rows this way.",
+        "Think of a big dictionary. The letters on the edge lead to the right part, the words at the top lead to the right page, and you read only that one."
+      ],
+      "words": [
+        [
+          "Key",
+          "What you search by, for example a customer number."
+        ],
+        [
+          "Page",
+          "A block of a fixed size. The database reads and writes whole pages."
+        ],
+        [
+          "Leaf",
+          "A page at the bottom of the tree. It leads to the rows."
+        ],
+        [
+          "Split",
+          "A full page becomes two."
+        ]
+      ]
+    },
     "gist": "Databases read and write whole pages. A B-tree puts as many sorted keys on each page as fit, about 400 on 8 KB, so every page that is read leaves only a small part of the table. The rows are found through the leaves, the pages above only show the way, and the leaves are linked for ranges.",
     "key_concepts": [
       "Pages: the disk is read and written in pages, often of 4 to 16 KB. What counts is how many pages are read, not how many keys are compared.",
@@ -529,6 +931,32 @@
     ]
   },
   "wal": {
+    "start": {
+      "see": "Two shelves have to change, and the disk saves one at a time.",
+      "text": [
+        "A box goes from one shelf to another. For a database that is two changes, and the disk saves them one after the other. What if the power goes off in between? Then the box is on both shelves, or on none.",
+        "The answer: first write down what you are going to do, and then do it. This list is the **write-ahead log**. After a power cut the database reads it and finishes the work.",
+        "Think of a cook who writes down each step before doing it. After a phone call, the note says where to go on."
+      ],
+      "words": [
+        [
+          "Page",
+          "The block that is saved in one go. Here each shelf is one."
+        ],
+        [
+          "Memory",
+          "Fast, but empty after a power cut."
+        ],
+        [
+          "Disk",
+          "Slower, but it does not forget."
+        ],
+        [
+          "Log",
+          "A list that only grows at its end. The picture begins without one."
+        ]
+      ]
+    },
     "gist": "One change often touches several pages, but the disk takes them one at a time. If the power goes off in between, half a change is left. So the database first writes the whole change to the end of a log. After a restart, the log says what has to be finished and what does not count.",
     "key_concepts": [
       "The rule: a page may be saved only when the log lines about it are on the disk. That is why it is called write-ahead.",
@@ -567,6 +995,36 @@
     ]
   },
   "acid": {
+    "start": {
+      "see": "100 goes from Anna to Ben, and for the database that is two changes.",
+      "text": [
+        "A **database** is where an app keeps its data. One thing that you do often changes several places in it. Sending money takes it out of one account and puts it into another.",
+        "What if the power goes off between the two? Then the money has left and never arrived. So a database can tie changes together in a **transaction**, and it makes four promises about it. Their first letters are ACID.",
+        "Think of buying a house. The money and the keys change hands together, or the deal is off."
+      ],
+      "words": [
+        [
+          "Transaction",
+          "Several changes that belong together."
+        ],
+        [
+          "Atomic",
+          "All of it happens, or none of it."
+        ],
+        [
+          "Consistent",
+          "The rules hold before and after, for example: no account below zero."
+        ],
+        [
+          "Isolated",
+          "What others do at the same time does not get in the way."
+        ],
+        [
+          "Durable",
+          "What is confirmed survives a crash."
+        ]
+      ]
+    },
     "gist": "A transaction puts several changes together, and ACID says what you can count on. All of them happen or none (A). The rules hold (C). Others do not get in the way (I). After \"done\", nothing gets lost (D). Each letter protects from another accident, so ask for each one what happens without it.",
     "key_concepts": [
       "Atomic: until the commit, all changes are a draft. A crash before it leaves nothing behind. After an error, PostgreSQL takes back everything too.",
@@ -610,6 +1068,32 @@
     ]
   },
   "mvcc": {
+    "start": {
+      "see": "A change does not overwrite the row. It adds a new version.",
+      "text": [
+        "Somebody makes a long report about all accounts, and people go on paying. Should the payments wait until the report is done? Or should the report see half of a payment?",
+        "Neither. With **MVCC** the database keeps the old version of a row and writes a new one next to it. The report goes on with what was true when it began. The letters stand for multiversion concurrency control.",
+        "Think of a photo of a room. It stays the same while people move the chairs."
+      ],
+      "words": [
+        [
+          "Row",
+          "One entry in a table, here Anna's account."
+        ],
+        [
+          "Version",
+          "The row as it was at some time."
+        ],
+        [
+          "Transaction",
+          "Reads and changes that belong together. Each one has a number."
+        ],
+        [
+          "Commit",
+          "The transaction is finished, and its changes count."
+        ]
+      ]
+    },
     "gist": "With MVCC a change adds a new version of the row and leaves the old one in place. A transaction reads the versions that were finished at its own moment: its snapshot. So a report never waits for a payment, nor a payment for a report. In PostgreSQL the price is dead versions that vacuum has to clean up.",
     "key_concepts": [
       "Versions: each one says which transaction wrote it (xmin) and which one ended it (xmax). An update in PostgreSQL ends the old version and writes a new one.",
@@ -639,6 +1123,28 @@
     "mine": []
   },
   "bloom-filters": {
+    "start": {
+      "see": "Each word switches on three places in a row of bits.",
+      "text": [
+        "A database often keeps its data in many files. To find something, it would have to open one file after the other, and most of them do not have it.",
+        "A **Bloom filter** is a small note for each file that saves most of these trips. It says \"surely not here\" or \"maybe here\". It never overlooks a word that is there, but now and then it says maybe for nothing.",
+        "Think of a doorman who remembers only the colours of hats. No red hat came in today, so your friend with the red hat is not here."
+      ],
+      "words": [
+        [
+          "Bit",
+          "The smallest piece of memory. It is on or off."
+        ],
+        [
+          "Hash function",
+          "A fixed recipe that makes a number out of a word. The same word always gives the same number."
+        ],
+        [
+          "Maybe",
+          "All bits of this word are on. It is there, or other words have switched them on."
+        ]
+      ]
+    },
     "gist": "A Bloom filter answers one question with a few bits for each word: is it in there? Hash functions choose a few places for every word, and those bits go on. If one is off, the answer is surely not. If all are on, it is maybe. Storage engines keep one for every file, to skip the ones without the key.",
     "key_concepts": [
       "Adding: a few hash functions each name a place for the word, and those bits go on. Asking: look at the same places. One bit that is off means surely not. All bits on means maybe.",
@@ -676,6 +1182,36 @@
     ]
   },
   "quic-handshake": {
+    "start": {
+      "see": "Two phones want the same page, and they ask in two ways.",
+      "text": [
+        "Before a page can come, your phone and the server have to say hello. They open a line, and they agree on a key, so that nobody can read along. Every hello takes a trip there and back.",
+        "The older way does this one after the other: first TCP, then TLS. **QUIC** does both at once. Where every trip takes long, as on many phones, you can feel that.",
+        "Think of a phone call. \"Can you hear me?\" \"Yes.\" \"This is Anna.\" You can also say all of it in the first sentence."
+      ],
+      "words": [
+        [
+          "Round trip",
+          "A message there and its answer back."
+        ],
+        [
+          "TCP",
+          "The older way to open a line."
+        ],
+        [
+          "TLS",
+          "Makes the line secret."
+        ],
+        [
+          "Certificate",
+          "Shows that this is the right server."
+        ],
+        [
+          "First byte",
+          "The moment in which the page begins to arrive."
+        ]
+      ]
+    },
     "gist": "QUIC does over UDP what TCP and TLS do together, with one hello instead of two. A new visitor can ask after one round trip, not after two. Every file has an order of its own, so a lost packet does not stop the others. HTTP/3 is HTTP over QUIC.",
     "key_concepts": [
       "One round trip: the first QUIC packet carries the TLS hello and half of the key. The server answers with its half and its certificate, and the browser asks for the page. TCP with TLS 1.3 needs two round trips before it can ask, with TLS 1.2 three.",
@@ -714,6 +1250,36 @@
     ]
   },
   "tcp-congestion-control": {
+    "start": {
+      "see": "The sender cannot see how much the bridge can take. So it tries.",
+      "text": [
+        "How fast may your computer send? Nobody tells it. The way is shared with others, and somewhere there is a narrow place. Too slow is a waste of time. Too fast, and packets get lost.",
+        "So the sender feels its way. It sends a little, and more each time the answers come back. When something gets lost, it slows down. This is **congestion control**. Without it, the internet would get stuck.",
+        "Think of a funnel. You pour faster and faster until it runs over, and then you pour less."
+      ],
+      "words": [
+        [
+          "Packet",
+          "A small piece of data. All that you send is cut into packets."
+        ],
+        [
+          "Window",
+          "How many packets may be on the way without an answer."
+        ],
+        [
+          "Bridge",
+          "The narrow place. It passes only so many packets."
+        ],
+        [
+          "Queue",
+          "The packets that wait in front of the bridge."
+        ],
+        [
+          "Slow start",
+          "Begin with one packet and double it each time."
+        ]
+      ]
+    },
     "gist": "Nobody tells a sender how fast the network is. So it doubles its window in each round trip until a packet is lost, halves it, and from then on adds one packet for each round trip. The loss is the signal. Senders that share a line all follow the same rule, and so each gets about the same.",
     "key_concepts": [
       "The congestion window says how many packets may be on the way without an answer. The receiver has a limit of its own, and the smaller of the two counts.",
@@ -752,6 +1318,32 @@
     ]
   },
   "bufferbloat": {
+    "start": {
+      "see": "Your voice and your photos leave through the same line.",
+      "text": [
+        "You are in a video call, and somebody at home starts to upload photos. The call stutters, although nothing is broken.",
+        "The reason is a waiting line in the router. It is so long that the photos fill it, and your voice has to stand behind them. This is called **bufferbloat**.",
+        "Think of a supermarket with one till. You only want milk, but ten full trolleys stand in front of you."
+      ],
+      "words": [
+        [
+          "Packet",
+          "A small piece of data. All that you send is cut into packets."
+        ],
+        [
+          "Router",
+          "The box that passes your packets on to the internet."
+        ],
+        [
+          "Queue",
+          "The waiting line in the router. Its places are also called a buffer."
+        ],
+        [
+          "Mbit/s",
+          "Megabits per second. It says how much the line can carry."
+        ]
+      ]
+    },
     "gist": "Most senders speed up until a packet is lost. A queue with 1,000 places loses nothing for a long time, so they fill it: 1.2 seconds at 10 Mbit/s. The line is no faster for that, but everything else stands in the same queue. CoDel measures the wait and drops a packet early. FQ-CoDel also gives each flow its own queue.",
     "key_concepts": [
       "Waiting time is what stands in the queue, divided by the speed of the line: 1,000 packets of 1,500 bytes are 12 Mbit, so 1.2 seconds at 10 Mbit/s.",
@@ -782,6 +1374,32 @@
     "mine": []
   },
   "tls-handshake": {
+    "start": {
+      "see": "Without TLS, every machine on the way can read your password.",
+      "text": [
+        "What you send over the internet passes machines that belong to other people. Each of them could read along. So your browser and the server need a key that only they have.",
+        "But how can they agree on a key when others are listening? That is what **TLS** does, the s in https. Each side sends half of a key, and only these two can make the whole key out of it. A **certificate** shows that you talk to the right server.",
+        "Think of two people who call across a full room and still end up with a secret that nobody else knows. It sounds impossible, and it works."
+      ],
+      "words": [
+        [
+          "Listener",
+          "A machine on the way that copies what passes."
+        ],
+        [
+          "Handshake",
+          "The first messages, in which both sides agree on the key."
+        ],
+        [
+          "Key",
+          "A secret number. Without it, the data is of no use."
+        ],
+        [
+          "Certificate",
+          "The identity card of a website, signed by somebody whom your browser trusts."
+        ]
+      ]
+    },
     "gist": "TLS gives two computers a common key while everybody on the way reads along. Each side sends half of it, and only these two can make the key out of the halves. A certificate and a signature show who sent the other half. TLS 1.3 needs one round trip for all of this, TLS 1.2 needs two.",
     "key_concepts": [
       "Half a key each: both sides make up a secret for this connection and send only a number made from it. Each one combines its own secret with the number of the other, and both get the same key. This is Diffie-Hellman.",
@@ -814,6 +1432,32 @@
     "mine": []
   },
   "dns": {
+    "start": {
+      "see": "Your phone knows a name and needs an address.",
+      "text": [
+        "You type a name such as example.com. But computers find each other by numbers, the **IP addresses**. Something has to turn the name into the number.",
+        "That is the job of **DNS**, the domain name system. No single machine knows all names. Your phone asks a helper, and the helper asks its way from the top down. It remembers the answers for a while, so the next time is fast.",
+        "Think of a visit to a large company. The reception names the building, and the building names the room."
+      ],
+      "words": [
+        [
+          "Resolver",
+          "The helper. It asks for you and remembers the answer."
+        ],
+        [
+          "Root",
+          "The servers at the top. They know who is responsible for .com."
+        ],
+        [
+          ".com",
+          "These servers know who is responsible for example.com."
+        ],
+        [
+          "TTL",
+          "Time to live. It says how long an answer may be kept."
+        ]
+      ]
+    },
     "gist": "DNS turns a name into an address. A resolver asks the root, then .com, then the server of the owner, and keeps every answer for the time that comes with it. That makes the next question fast, and it is the reason why a change takes time: old answers have to run out first.",
     "key_concepts": [
       "Resolver: the machine that asks around for your phone and keeps the answers. Your provider runs one, and there are public ones such as 8.8.8.8.",
@@ -852,6 +1496,32 @@
     ]
   },
   "http2-multiplexing": {
+    "start": {
+      "see": "One page needs 36 files. How do they get to the browser?",
+      "text": [
+        "A web page is more than one file. There is text, there are pictures, fonts and scripts, and the browser has to fetch all of them.",
+        "In the old way, a line brings one file at a time, and the others wait. **HTTP/2** cuts the files into small pieces and sends them mixed over one line. So a large picture no longer holds up a small script.",
+        "Think of a bridge with one lane. Before, a whole convoy had to cross first. Now the cars from all sides take turns."
+      ],
+      "words": [
+        [
+          "Connection",
+          "An open line between the browser and the server."
+        ],
+        [
+          "Request",
+          "The browser asks for one file."
+        ],
+        [
+          "Frame",
+          "A small piece of a file."
+        ],
+        [
+          "Stream",
+          "All pieces of one file. They carry the same number."
+        ]
+      ]
+    },
     "gist": "HTTP/2 sends all files of a page over one connection. It cuts them into frames, puts a stream number on each and mixes them, so no question has to wait for the answer before it. The weak point is TCP below: one lost packet holds up all files until it has come again.",
     "key_concepts": [
       "Stream: one question and its answer. Many streams share one connection, each with a number.",
@@ -890,6 +1560,32 @@
     ]
   },
   "load-balancing": {
+    "start": {
+      "see": "The balancer gives each request to one of the servers.",
+      "text": [
+        "One server is not enough for a popular site, so there are several. Something has to decide who gets the next visitor. That is the **load balancer**.",
+        "One after the other sounds fair. But some requests take longer, and some servers are slower. Then one line grows while other servers have nothing to do. A better rule looks at the lines, and that is harder than it sounds.",
+        "Think of the tills in a supermarket. You do not take the next one in turn. You look for a short line."
+      ],
+      "words": [
+        [
+          "Request",
+          "A chip in the picture. Somebody wants something."
+        ],
+        [
+          "Server",
+          "Does the work, from the bottom of its stack to the top."
+        ],
+        [
+          "Balancer",
+          "Decides which server gets the next request."
+        ],
+        [
+          "In turn",
+          "Server 1, server 2, server 3 and so on. Also called round robin."
+        ]
+      ]
+    },
     "gist": "In turn does not see a slow server, so its line grows without end. The rule of the fewest open requests does see it, but it needs numbers that are true at this moment. With several balancers and old numbers, all of them run to the same server. Draw two servers and take the better one: nearly as good, and no herd.",
     "key_concepts": [
       "Four rules, from no look at all to a look at every server: random, in turn, best of two, fewest open requests.",
@@ -928,6 +1624,36 @@
     ]
   },
   "nagle-algorithm": {
+    "start": {
+      "see": "One letter travels in a packet with a header of 40 bytes.",
+      "text": [
+        "You type into a window that is connected to a computer far away. Each letter has to go there. But a letter is tiny, and every packet needs a label that is much larger.",
+        "So the sender likes to wait a moment and puts several letters into one packet. That is **Nagle's algorithm**. The other side likes to wait too, with its answer. When both wait for each other, everything gets strangely slow.",
+        "Think of the post. You would not send each word of a letter in its own envelope."
+      ],
+      "words": [
+        [
+          "Byte",
+          "Room for one letter such as h."
+        ],
+        [
+          "Packet",
+          "What travels: some data and its label."
+        ],
+        [
+          "Header",
+          "The label. It says who sends it and where it goes."
+        ],
+        [
+          "ACK",
+          "A short answer that says: this has arrived."
+        ],
+        [
+          "TCP_NODELAY",
+          "The switch that turns this waiting off."
+        ]
+      ]
+    },
     "gist": "A packet has a header of at least 40 bytes, so a single letter costs 41. Nagle's rule collects small pieces while an answer is missing. The receiver saves too: it keeps its ACK back and hopes for a reply that can carry it. If a program writes twice and then reads, both wait for each other until a stopwatch rings.",
     "key_concepts": [
       "Nagle's rule: a small piece may leave only when no earlier one is without an answer. A full packet always may.",
@@ -958,6 +1684,32 @@
     "mine": []
   },
   "cache-write-strategies": {
+    "start": {
+      "see": "The same price is kept in two places.",
+      "text": [
+        "A database is safe, but slow. So a **cache**, a small and fast memory, keeps copies of what is asked for often.",
+        "Reading is easy then. A change is the hard part, because the new price has to reach both places. Which one comes first? Does the customer wait for both? What if there is a crash in between? There are several ways, and each one gives something up.",
+        "Think of a price on the shelf and in the till. While you change one, the other one is wrong."
+      ],
+      "words": [
+        [
+          "Cache",
+          "The small, fast place. A crash can empty it."
+        ],
+        [
+          "Database",
+          "The slow place that does not forget."
+        ],
+        [
+          "Old value",
+          "A copy that has not heard of the change yet. Also called stale."
+        ],
+        [
+          "ms",
+          "A millisecond. A thousand of them make one second."
+        ]
+      ]
+    },
     "gist": "One value is in two places, a fast cache and a slow database. A change has to reach both, and that takes two steps. What happens between the two steps decides everything: how long the writer waits, whether readers get an old value, and whether a crash loses the change.",
     "key_concepts": [
       "Write through: save in the database and in the cache, and wait for both. With 10 ms and 1 ms that is 11 ms, a little more than the database alone.",
@@ -993,6 +1745,32 @@
     ]
   },
   "cache-stampede": {
+    "start": {
+      "see": "Everybody asks for the same score, and the cache has it.",
+      "text": [
+        "Some questions take a database a long time. So the answer is kept in a **cache**, a small and fast memory, and everybody gets it from there.",
+        "But an answer gets old and has to be fetched again. What if a thousand people ask at that moment? All of them find nothing in the cache, and all of them run to the database. That is a **stampede**.",
+        "Think of an office where the coffee is empty. One person should make a new pot, not all twenty at the same time."
+      ],
+      "words": [
+        [
+          "Cache",
+          "A small, fast memory in front of something slow."
+        ],
+        [
+          "Database",
+          "Has the real data. An answer takes it a while."
+        ],
+        [
+          "Query",
+          "A question to the database."
+        ],
+        [
+          "Good for",
+          "How long a copy may be used before it is too old."
+        ]
+      ]
+    },
     "gist": "A popular value in the cache gets too old. Until a new one is there, every request misses, and each one starts the same query. The queries share one database, so all of them get slower, and more requests miss in the meantime. The cure: one request fetches the value, and the others wait for it or take the old copy.",
     "key_concepts": [
       "How big is the rush? Requests a second times the seconds of one query, as long as the database keeps its speed: 1,000 times 0.2 is 200. When the queries slow each other down, it is far more. Here it is about 1,000.",
@@ -1031,6 +1809,32 @@
     ]
   },
   "lru-lfu-arc": {
+    "start": {
+      "see": "Four places, and what is asked for moves to the front.",
+      "text": [
+        "A **cache** is a small memory that keeps things close at hand, so that nobody has to fetch them again. It is fast, but it is small, and at some point it is full.",
+        "Now something new comes in, and something else has to go. Which one? If you throw out what is needed next, you have to fetch it again. LRU, LFU and ARC are three rules for this choice.",
+        "Think of a small desk. What goes back on the shelf: the book you have not touched for longest, or the one you rarely need?"
+      ],
+      "words": [
+        [
+          "Hit",
+          "What you ask for is in the cache."
+        ],
+        [
+          "Miss",
+          "It is not there and has to be fetched."
+        ],
+        [
+          "LRU",
+          "Least recently used. Throws out what was not used for longest."
+        ],
+        [
+          "LFU",
+          "Least frequently used. Throws out what was asked for least often."
+        ]
+      ]
+    },
     "gist": "A full cache has to throw something out. LRU throws out what was not used for the longest time. LFU throws out what was asked for least often. ARC has one side for keys seen once and one for keys seen again. It learns from what it threw out how much room each side should get.",
     "key_concepts": [
       "LRU, least recently used: throws out what was not used for the longest time. A hash map and a doubly linked list make get and put O(1). One big scan pushes out everything that was useful.",
@@ -1075,6 +1879,32 @@
     ]
   },
   "cdn-architecture": {
+    "start": {
+      "see": "Readers in ten cities ask one server in Frankfurt.",
+      "text": [
+        "A website is on a computer somewhere. If you live on the other side of the world, every question has to travel there and back, and even light needs time for that.",
+        "A **CDN**, a content delivery network, puts copies of pages and pictures into many cities. You get them from one that is near.",
+        "Think of bread. You buy it around the corner, not at the factory where it is baked."
+      ],
+      "words": [
+        [
+          "Origin",
+          "The server that has the real page."
+        ],
+        [
+          "Edge",
+          "A server in a city near you that keeps copies."
+        ],
+        [
+          "Shield",
+          "One server in front of the origin. The cities ask it first."
+        ],
+        [
+          "ms",
+          "A millisecond. A thousand of them make one second."
+        ]
+      ]
+    },
     "gist": "The way costs time: light in a fibre needs 165 ms from Sydney to Frankfurt and back, whatever the server does. So a CDN keeps copies in many cities. A copy answers everybody nearby until it gets too old. Then the city asks again, and a shield in front of the origin turns all those questions into one.",
     "key_concepts": [
       "Edge: a server in a city near the readers. It takes their connections and keeps copies of the answers.",
@@ -1117,6 +1947,32 @@
     ]
   },
   "hot-key-problem": {
+    "start": {
+      "see": "Ten servers share the keys, and one key gets famous.",
+      "text": [
+        "One server cannot hold everything, so the data is divided between many. Each piece has a name, its **key**, and the name decides which server has it.",
+        "That works well while the pieces are about equally popular. Then one post goes round the world. Everybody wants the same key, and it is on a single server. That one drowns, and the others have time.",
+        "Think of a supermarket with ten tills in which everybody has to go to till 9."
+      ],
+      "words": [
+        [
+          "Key",
+          "The name of a piece of data, for example post:42."
+        ],
+        [
+          "Server",
+          "A machine that holds some of the keys."
+        ],
+        [
+          "Programs",
+          "They ask the servers for the data."
+        ],
+        [
+          "Hot key",
+          "A key that gets far more requests than the others."
+        ]
+      ]
+    },
     "gist": "The name of a key decides which server holds it. When one key gets famous, all its requests go to that one server, and it drowns while the others have time. More servers do not help, because one key cannot be divided between them. What helps: ask less often, keep copies for readers, or split a counter for writers.",
     "key_concepts": [
       "Where a key lives: in a Redis cluster, CRC16 of its name modulo 16,384 gives a slot, and each server owns a range of slots.",
@@ -1153,6 +2009,36 @@
     ]
   },
   "mesi-cache-coherence": {
+    "start": {
+      "see": "Each core works on its own copy of what is in memory.",
+      "text": [
+        "A computer has several **cores** that work at the same time. The main memory is slow, so each core has a small memory of its own, a cache, with copies of what it needs.",
+        "But what if one core changes its copy? The others still have the old value. **MESI** is a set of rules against that. Before a core changes something, all the others have to throw their copy away.",
+        "Think of a plan that hangs in several offices. Before somebody changes it, all other copies have to come off the wall."
+      ],
+      "words": [
+        [
+          "Core",
+          "The part of a computer that calculates. There are several."
+        ],
+        [
+          "Line",
+          "The piece that is copied in one go, usually 64 bytes."
+        ],
+        [
+          "Exclusive",
+          "Only this core has a copy, and it is unchanged."
+        ],
+        [
+          "Modified",
+          "Changed here, and memory does not know it yet."
+        ],
+        [
+          "Invalid",
+          "This copy does not count any more."
+        ]
+      ]
+    },
     "gist": "Every core works on its own copies of memory, in lines of usually 64 bytes. MESI is the agreement that keeps the copies the same. Each line is in one of four states: Modified, Exclusive, Shared or Invalid. Before a core writes, all the others have to drop their copy, and they ask again when they need it.",
     "key_concepts": [
       "Modified (M): only this core has the line, and it has changed it. Memory is out of date. The core must hand over its copy before another one can read the line.",
@@ -1181,6 +2067,32 @@
     "mine": []
   },
   "memory-ordering": {
+    "start": {
+      "see": "Two cores and one room. The rule: raise your hand, then look.",
+      "text": [
+        "You write a program line by line, and you expect it to run in that order. For a single worker it looks that way. With two **cores** that share a memory, it may not.",
+        "To be fast, a core keeps its changes to itself for a moment, and it looks things up early. So the other core can see things in another order than you wrote them. Special commands prevent that where it matters.",
+        "Think of two people who send messages. You write \"I am going in\", but it is still on its way when the other one looks at the phone."
+      ],
+      "words": [
+        [
+          "Core",
+          "The part of a computer that runs a program. There are several."
+        ],
+        [
+          "a and b",
+          "The raised hands. 1 means: I want to go in."
+        ],
+        [
+          "Room",
+          "Only one of them may be in it."
+        ],
+        [
+          "Store buffer",
+          "Changes wait here before the other core can see them."
+        ]
+      ]
+    },
     "gist": "What one core writes first, another core does not have to see first. Writes wait in a store buffer, reads are done early, and the compiler moves lines too. Happens before is the promise to build on: a read with acquire that sees a write with release also sees everything that was done before that write.",
     "key_concepts": [
       "Store buffer: a write waits there until it reaches memory, and the core reads on. On x86 this is the only thing others can notice: a read overtakes an earlier write.",
@@ -1210,6 +2122,32 @@
     "mine": []
   },
   "amdahls-law": {
+    "start": {
+      "see": "Workers can share the tiles. Only one can set up the scene.",
+      "text": [
+        "A computer has several **cores** that work at the same time. So twice the cores should need half the time. Often they need more.",
+        "The reason: almost every job has a part that cannot be shared. Everybody waits while one does it. **Amdahl's law** says how fast the whole job can get, no matter how many help.",
+        "Think of a dinner. Ten friends can cut the vegetables, but the cake needs its hour in the oven."
+      ],
+      "words": [
+        [
+          "The scene",
+          "The part that only one can do. Here a picture is set up before it is painted."
+        ],
+        [
+          "Tiles",
+          "The pieces of the picture. Each one can be painted on its own."
+        ],
+        [
+          "Worker",
+          "Paints tiles. In a computer that is a core or a machine."
+        ],
+        [
+          "Speedup",
+          "How many times faster it is than with one worker."
+        ]
+      ]
+    },
     "gist": "A job has a part that many can share and a part that only one can do. More workers shorten only the shared part. So the speedup is 1 / (s + (1 - s) / n): s is the part for one, n is the number of workers. With s = 5% nobody gets past 20 times.",
     "key_concepts": [
       "The law: speedup = 1 / (s + (1 - s) / n). s is the share of the time that only one worker can do, measured with one worker. n is the number of workers.",
@@ -1237,6 +2175,35 @@
     "mine": []
   },
   "littles-law": {
+    "start": {
+      "see": "Requests come in, stay for a moment and leave.",
+      "text": [
+        "How many people are in a museum right now? You do not have to count them. If 100 come in every hour and each one stays for two hours, there are about 200.",
+        "That is **Little's law**: how many come, times how long each one stays. It holds for museums, for shops and for servers. There it tells you how many connections or threads you need."
+      ],
+      "words": [
+        [
+          "Request",
+          "A dot in the picture. It wants something from the server."
+        ],
+        [
+          "Rate",
+          "How many requests come in every second."
+        ],
+        [
+          "Stays",
+          "The time from coming in to leaving."
+        ],
+        [
+          "Inside",
+          "The requests that are there right now."
+        ],
+        [
+          "ms",
+          "A millisecond. A thousand of them make one second."
+        ]
+      ]
+    },
     "gist": "Count how many requests come in every second and multiply by the time each one stays. That is how many are inside, on average: L = λW. It holds for every system that keeps up with its load, no matter how random the arrivals are. It tells you how many threads or connections you need.",
     "key_concepts": [
       "L = λW: L is how many are inside on average, λ is how many come in every second, W is how long each one stays on average. Know two of them, and you have the third.",
@@ -1265,6 +2232,32 @@
     "mine": []
   },
   "universal-scalability-law": {
+    "start": {
+      "see": "Machines sell tickets and write each one into the same book.",
+      "text": [
+        "One machine is not enough, so you add a second one, a third one, a tenth one. At first that helps. Then each new one brings less. And at some point one more makes everything slower.",
+        "There are two reasons. Some work can be done by only one at a time, so the others stand in line. And they have to tell each other what they did, which grows faster than their number. The **universal scalability law** puts both into one formula.",
+        "Think of a kitchen. Two cooks are faster than one. Ten cooks stand in each other's way."
+      ],
+      "words": [
+        [
+          "Book",
+          "Only one machine at a time can write into it."
+        ],
+        [
+          "In line",
+          "The machines that wait for the book."
+        ],
+        [
+          "Round",
+          "Every machine has sold one ticket and written it down."
+        ],
+        [
+          "Throughput",
+          "How much all of them get done in a second."
+        ]
+      ]
+    },
     "gist": "Amdahl's law has one brake: the part for one. This law adds a second: machines that must keep each other informed. The throughput is n / (1 + α(n - 1) + βn(n - 1)). α is the share of time in line, β the share for one message. As soon as β is above zero, there is a top.",
     "key_concepts": [
       "Waiting in line (α, contention): a lock, a single leader, one row that everybody writes. The curve goes flat at 1 / α and stays there. That is Amdahl's law.",
@@ -1292,6 +2285,32 @@
     "mine": []
   },
   "circuit-breaker": {
+    "start": {
+      "see": "For every product page, the shop asks the review service.",
+      "text": [
+        "A shop asks another program for the stars under each product. What if that program stops answering?",
+        "Every visitor waits, and everyone who waits holds a helper. Soon the whole shop stands still because of a few stars. A **circuit breaker** notices this and stops asking for a while. The page comes without reviews, but it comes.",
+        "The name comes from the fuse box at home. If something is wrong, it cuts the power before the cables burn."
+      ],
+      "words": [
+        [
+          "Reviews",
+          "The service that the shop asks. It will get into trouble."
+        ],
+        [
+          "Thread",
+          "A helper of the shop. It looks after one visitor at a time."
+        ],
+        [
+          "Closed",
+          "Calls pass, like power in a closed circuit."
+        ],
+        [
+          "Open",
+          "Calls do not pass. They turn back at once."
+        ]
+      ]
+    },
     "gist": "A switch in front of every call to another service. Closed means that calls pass, and it remembers how the last ones ended. After too many bad ones it opens: calls turn back at once, and no thread waits. After a pause it is half open. One call may test the service, and its result decides.",
     "key_concepts": [
       "Three states. Closed: calls pass. Open: no call passes. Half open: a few test calls pass, often only one.",
@@ -1334,6 +2353,32 @@
     ]
   },
   "exponential-backoff-jitter": {
+    "start": {
+      "see": "100 clients call a server now and then, and it keeps up.",
+      "text": [
+        "A server fails for a moment. Everybody who got no answer tries again. If all of them do it at the same moment, the server is flooded again as soon as it is back.",
+        "So a good program waits longer after each failed try. That is **exponential backoff**. And it leaves the length of the pause partly to chance, so that not all come back together. That is **jitter**.",
+        "Think of two people who start to speak at once. Both stop. If both wait for exactly one second, they start together again."
+      ],
+      "words": [
+        [
+          "Client",
+          "A program that calls the server."
+        ],
+        [
+          "Retry",
+          "Another try after a call has failed."
+        ],
+        [
+          "Backoff",
+          "The pause before the next try. It grows each time."
+        ],
+        [
+          "Jitter",
+          "The part of the pause that is left to chance."
+        ]
+      ]
+    },
     "gist": "A server fails for a moment, and all its clients hear about it together. If they all wait equally long, they come back together, and the server is full again. Doubling the pause only moves that wave. With full jitter each client picks a random moment inside the pause, and the wave turns into rain.",
     "key_concepts": [
       "Why they come together: a restart breaks all open calls in the same moment. With the same pause, 100 clients come back in one moment, and a server with room for 10 turns 90 of them away.",
@@ -1372,6 +2417,28 @@
     ]
   },
   "deadlock": {
+    "start": {
+      "see": "Two payments at the same moment, and each one needs both accounts.",
+      "text": [
+        "When two parts of a program change the same thing at once, it can go wrong. So each one takes a **lock** first, and the others wait until it is free again.",
+        "But what if you hold one lock and need a second one, and whoever has it needs yours? Then both wait, for ever. That is a **deadlock**.",
+        "Think of two children who want to paint. One has the brush, the other one has the paint, and neither lets go."
+      ],
+      "words": [
+        [
+          "Thread",
+          "A worker in a program. Several of them work at the same time."
+        ],
+        [
+          "Lock",
+          "The key to one thing. Only one thread can have it."
+        ],
+        [
+          "Transfer",
+          "Money goes from one account to another. So it needs both locks."
+        ]
+      ]
+    },
     "gist": "A transfer locks one account, then it wants the second one. If somebody else holds that one and waits for the first, both wait for ever. Draw an arrow from every waiting thread to the lock it wants, and from every lock to its owner. A deadlock is a circle in this picture.",
     "key_concepts": [
       "Mutual exclusion: a lock has one owner at a time. If both threads could have it, nobody would wait.",
@@ -1404,6 +2471,32 @@
     "mine": []
   },
   "mutexes-semaphores": {
+    "start": {
+      "see": "Two threads want to add 1 to the same number.",
+      "text": [
+        "A program can have several workers, called **threads**, that share the same data. Two of them want to add 1. Both read 5, and both write 6. It should be 7.",
+        "So there have to be rules about who may go in. A **mutex** lets in one at a time. A **semaphore** lets in a few. A **condition variable** lets a thread sleep until there is something to do.",
+        "Think of a changing room with one key, a car park that counts its free places, and a waiting room in which you are called."
+      ],
+      "words": [
+        [
+          "Thread",
+          "A worker in a program. Here they are A and B."
+        ],
+        [
+          "count",
+          "The number that both want to change."
+        ],
+        [
+          "v",
+          "The thread's own note: the number that it has read."
+        ],
+        [
+          "Key",
+          "The mutex. The picture begins without one."
+        ]
+      ]
+    },
     "gist": "A mutex is one key: one thread at a time is in the room, and that thread gives the key back. A semaphore counts free places and lets a few in. A condition variable is a waiting room: a thread gives the key back, sleeps until somebody signals, and then looks again.",
     "key_concepts": [
       "Mutex: one key for the room. The thread that took it gives it back. If it asks for the key a second time without giving it back, it waits for itself for ever, unless the mutex is a recursive one.",
@@ -1433,6 +2526,32 @@
     "mine": []
   },
   "lock-free-vs-wait-free": {
+    "start": {
+      "see": "Threads add to one counter, and there is only one key.",
+      "text": [
+        "Several workers in a program want to add 1 to the same number. If two do it at once, one addition can get lost. The usual way is a key: only the one who has it may change the number.",
+        "But what if that one falls asleep? Then everybody waits. **Lock-free** code has no key. Each one works out the new number and puts it in only if nobody was faster. If somebody was, it tries again.",
+        "Think of a shared document. Before you save, you check if somebody else has changed it. If so, you start again from the new version."
+      ],
+      "words": [
+        [
+          "Thread",
+          "A worker in a program. Several of them work at the same time."
+        ],
+        [
+          "Counter",
+          "The number that all of them change."
+        ],
+        [
+          "Key",
+          "The lock. Without it you have to wait."
+        ],
+        [
+          "Wait-free",
+          "The stronger promise: everybody gets done after a limited number of steps."
+        ]
+      ]
+    },
     "gist": "Several threads change the same thing. With a lock, the one that has the key can stop everybody. Lock-free code has no key: a thread reads, works out the new value, and swaps it in if nothing has changed. Somebody always gets through. In wait-free code everybody does, for example because the threads help each other.",
     "key_concepts": [
       "Lock-free: as long as the threads run, some call always finishes, whoever is paused. One unlucky thread may still lose again and again.",
@@ -1462,6 +2581,32 @@
     "mine": []
   },
   "async-io-epoll-io-uring": {
+    "start": {
+      "see": "One server, 1,000 open connections, and most of them are silent.",
+      "text": [
+        "A chat server talks to thousands of people. Each of them has an open **connection**, and most say nothing right now. How does the server notice the few who do?",
+        "It could give each connection a helper that waits for it. But thousands of helpers that only wait cost a lot of memory. So there are better ways: one helper asks about all connections, or it is told which ones are ready.",
+        "Think of a restaurant. A waiter for each table is expensive. One waiter for the room is enough if the guests raise a hand."
+      ],
+      "words": [
+        [
+          "Connection",
+          "An open line between the server and one visitor."
+        ],
+        [
+          "Thread",
+          "A helper in a program. It does one thing at a time."
+        ],
+        [
+          "Kernel",
+          "The core of the operating system. It knows which connection has data."
+        ],
+        [
+          "epoll",
+          "A way to ask the Linux kernel which connections are ready. poll is older, io_uring is newer."
+        ]
+      ]
+    },
     "gist": "A thread that reads from a silent connection falls asleep, so a thousand connections need a thousand threads. poll lets one thread ask about all of them, but the kernel checks the whole list every time. epoll keeps the list and names only the ready ones. io_uring takes many requests in one call and brings the data itself.",
     "key_concepts": [
       "A thread for each connection: simple, and every thread waits in its own read. The price is the threads: each one has a stack, 8 MB reserved in the example of the manual, and the system has to switch between them.",
@@ -1497,6 +2642,32 @@
     ]
   },
   "goroutines-virtual-threads": {
+    "start": {
+      "see": "Four threads work through a line of 12 tasks.",
+      "text": [
+        "A server does thousands of things at a time, and most of them wait: for a database, for the network. A **thread** of the operating system does one thing at a time, and thousands of threads need a lot of memory.",
+        "So Go and Java have light threads of their own. Many of them share a few real ones. If one has to wait, it steps aside, and the real thread goes on with another.",
+        "Think of a cook with six pots. While one simmers, the cook looks after the next. Nobody hires six cooks for that."
+      ],
+      "words": [
+        [
+          "Thread",
+          "A worker from the operating system. Here there are four."
+        ],
+        [
+          "Task",
+          "A light thread: a goroutine in Go, a virtual thread in Java."
+        ],
+        [
+          "Scheduler",
+          "Decides which task gets a free thread."
+        ],
+        [
+          "Parked",
+          "The task waits, and its thread does something else."
+        ]
+      ]
+    },
     "gist": "Goroutines in Go and virtual threads in Java are threads of the language, not of the system. A scheduler puts many of them on a few system threads. One that waits for the network is parked, and its thread goes on with the next. You write plain code that waits, and thousands of waits happen at the same time.",
     "key_concepts": [
       "Many on few: any number of tasks share a few threads of the system. In Go there are by default as many places to run as there are cores, or fewer if the container has a lower CPU limit (since Go 1.25).",
@@ -1526,6 +2697,32 @@
     "mine": []
   },
   "tail-latency-percentiles": {
+    "start": {
+      "see": "Every dot is a request, and it falls when its answer comes.",
+      "text": [
+        "A site says that its answers take 10 ms on average. That sounds good. But an average hides the few people who wait a hundred times longer.",
+        "So we look at **percentiles**. A p99 of 22 ms means that 99 of 100 answers take 22 ms or less. And one page often asks many servers. Then a single slow one is enough to make the whole page slow.",
+        "Think of friends who want to leave together. They leave when the last one is ready."
+      ],
+      "words": [
+        [
+          "Request",
+          "A dot in the picture. It asks a server for something."
+        ],
+        [
+          "p99",
+          "99 of 100 answers are this fast or faster."
+        ],
+        [
+          "Tail",
+          "The few slow answers on the right."
+        ],
+        [
+          "ms",
+          "A millisecond. A thousand of them make one second."
+        ]
+      ]
+    },
     "gist": "A percentile counts answers: with a p99 of 22 ms, 99 of 100 answers take 22 ms or less. A page that asks many servers waits for the slowest one. With 100 servers, 1 slow answer in 100 makes 63 of 100 pages slow. Asking a second server after the p95 brings that down to 1.",
     "key_concepts": [
       "Percentile: sort all answer times and count. p50 is the one in the middle, 95 of 100 are at or below p95, 99 of 100 at or below p99. What comes behind is the tail.",
@@ -1566,6 +2763,31 @@
     ]
   },
   "queueing-theory-mm1": {
+    "start": {
+      "see": "One clerk, and people who come whenever they like.",
+      "text": [
+        "A clerk needs about a minute for each person, and 54 people come in an hour. So six minutes are left over. Why is there still a long line so often?",
+        "Because people do not come at regular times. Sometimes five come at once, and then nobody. A free minute cannot be saved for later, but a line has to be worked off. The busier the clerk, the longer that takes. For servers it is the same."
+      ],
+      "words": [
+        [
+          "Clerk",
+          "Serves one person at a time, like a server."
+        ],
+        [
+          "Busy",
+          "The share of the time in which the clerk has work. Also called utilization."
+        ],
+        [
+          "In line",
+          "The time that people wait before it is their turn."
+        ],
+        [
+          "M/M/1",
+          "The name of this model. People come by chance, the work takes a random time, and there is one clerk."
+        ]
+      ]
+    },
     "gist": "People come at random to one counter. The busier the clerk, the longer they wait: ρ / (1 - ρ) times the service time, where ρ is the share of the time in which the clerk is busy. At 50% that is one service time, at 90% it is nine. Chance makes the line, not a lack of capacity.",
     "key_concepts": [
       "The formula: the average time in line is ρ / (1 - ρ) service times. ρ is the arrival rate divided by the service rate. That is 1 at 50%, 4 at 80%, 9 at 90%, 19 at 95% and 99 at 99%.",
@@ -1595,6 +2817,36 @@
     "mine": []
   },
   "use-method": {
+    "start": {
+      "see": "Each page needs the network, the processor, memory and the disk.",
+      "text": [
+        "A server is slow, and nobody knows why. Most people begin to guess: maybe the disk, maybe the network. That can take hours.",
+        "The **USE method** is a list of questions. For each part of the machine you ask: how busy is it, what waits for it, and what fails? So you forget no part, and you do not only look where you always look.",
+        "Think of a doctor with a new patient. First come pulse, temperature and blood pressure, and then an opinion."
+      ],
+      "words": [
+        [
+          "Utilization",
+          "How busy a part is."
+        ],
+        [
+          "Saturation",
+          "How much work waits for it."
+        ],
+        [
+          "Errors",
+          "What went wrong."
+        ],
+        [
+          "Processor",
+          "The part that calculates."
+        ],
+        [
+          "Disk",
+          "Keeps the data for good. It is much slower than memory."
+        ]
+      ]
+    },
     "gist": "A machine is slow and nobody knows why. The USE method is a list instead of a guess. For each part, ask how busy it is, what waits for it, and what fails. One answer is not enough: a part can be 100% busy without a problem, and 60% busy on average with a long line in front of it.",
     "key_concepts": [
       "Utilization: the share of the time in which a part had work. It always needs its window: 60% over five minutes can be 100% for two of them.",
@@ -1626,6 +2878,36 @@
     "mine": []
   },
   "latency-numbers": {
+    "start": {
+      "see": "One nanosecond lasts one second here, so that you can watch it.",
+      "text": [
+        "A computer is fast, but it often has to wait: for its memory, for a disk, for another computer. How long depends on where the data is, and the differences are huge.",
+        "You do not have to know the numbers by heart. A feeling for them is enough: what is on your desk, what is in the next street, and what is on the other side of the world.",
+        "Think of salt for your soup. From the table it takes two seconds. From the shop it takes half an hour. If you order it, it takes days."
+      ],
+      "words": [
+        [
+          "Core",
+          "The part of the computer that calculates."
+        ],
+        [
+          "L1 cache",
+          "A tiny memory right next to the core."
+        ],
+        [
+          "Memory",
+          "The main memory. It is much larger, and slower."
+        ],
+        [
+          "ns",
+          "A nanosecond. A billion of them make one second."
+        ],
+        [
+          "ms",
+          "A millisecond. That is a million nanoseconds."
+        ]
+      ]
+    },
     "gist": "Where the data is decides how long you wait. In the chip it is nanoseconds, in the building microseconds, for a disk or another continent milliseconds. Memory is 100 times slower than L1, an SSD 800 times slower than memory, a disk 150 times slower than an SSD. Across the ocean, light alone takes more than half of the time.",
     "key_concepts": [
       "L1 cache, about 1 ns: 4 clock ticks on a Zen 5 core (AMD, 2024). It holds 48 KB. Only a small memory can answer this fast, so a chip has several levels, each one larger and slower than the last.",
@@ -1655,6 +2937,32 @@
     "mine": []
   },
   "timeouts": {
+    "start": {
+      "see": "The shop asks for a price, and a thread waits for the answer.",
+      "text": [
+        "One program asks another one, and no answer comes. How long should it wait? Not for ever, because the one who waits cannot do anything else.",
+        "A **timeout** is the moment in which it gives up. If that comes too late, soon all helpers are stuck. If it comes too early, good answers are thrown away.",
+        "Think of a phone that rings and rings. At some point you hang up, but not after the first ring."
+      ],
+      "words": [
+        [
+          "Shop",
+          "The program that asks. It has 20 threads."
+        ],
+        [
+          "Thread",
+          "A helper of the shop. While it waits, it can do nothing else."
+        ],
+        [
+          "Prices",
+          "The service that is asked."
+        ],
+        [
+          "Deadline",
+          "The time at which the whole answer has to be ready. All services on the way share it."
+        ]
+      ]
+    },
     "gist": "A thread that waits for a silent service can do nothing else. A timeout gives it back. Too long, and the threads run out. Too short, and good answers are thrown away and asked for again. In a chain of services, one deadline travels along, so that nobody works for a visitor who has left.",
     "key_concepts": [
       "What a silence costs: requests a second × timeout = threads that wait. 50 a second with 350 ms hold 17.5 threads, with 1 second they would hold 50.",
@@ -1686,6 +2994,32 @@
     "mine": []
   },
   "idempotency": {
+    "start": {
+      "see": "The phone says pay 50, and the shop answers paid.",
+      "text": [
+        "You press Pay, and nothing happens. Did it work? Maybe you have paid, and only the answer got lost. If your phone tries again, do you pay twice?",
+        "Something is **idempotent** when doing it twice has the same effect as doing it once. Then a program can try again without fear.",
+        "Think of the button of a lift. Press it five times, and the lift still comes once."
+      ],
+      "words": [
+        [
+          "Try",
+          "The phone sends the request, and if no answer comes, it sends it again."
+        ],
+        [
+          "Account",
+          "Your money."
+        ],
+        [
+          "Till",
+          "The money that the shop has taken."
+        ],
+        [
+          "Key",
+          "A number on the request. The same key means: this is the same payment."
+        ]
+      ]
+    },
     "gist": "Something is idempotent when doing it twice has the same effect as doing it once. Reading, replacing and deleting are like that by nature. \"Pay 50\" is not. A key makes it so: the phone sends the same key with every try, and the shop finds it and repeats its answer, not the payment.",
     "key_concepts": [
       "Idempotent by nature: GET, PUT and DELETE. The effect on the server stays the same, only the answer may differ. POST is not, so it needs a key.",
@@ -1728,6 +3062,28 @@
     ]
   },
   "bulkheads": {
+    "start": {
+      "see": "One server with 60 threads asks three services: A, B and C.",
+      "text": [
+        "A shop on the internet asks other programs all the time: for prices, for reviews, for delivery dates. Now one of them gets very slow. Why does the whole shop stand still?",
+        "Because every question holds a helper until the answer is there. Soon all helpers wait for the slow one, and nobody is left for the rest. **Bulkheads** give each service its own helpers, so a slow one can only use up its own.",
+        "The name comes from ships. Walls inside the hull keep the water from one hole in one room."
+      ],
+      "words": [
+        [
+          "Thread",
+          "A helper in the server. It handles one question at a time."
+        ],
+        [
+          "Service",
+          "Another program that the server asks for something."
+        ],
+        [
+          "Room",
+          "Threads that are kept for one service. Programmers call it a pool."
+        ]
+      ]
+    },
     "gist": "A ship has walls inside its hull, so one hole does not sink it. A server can have them too: its own threads, or its own limit, for each service that it calls. When one service gets slow, its calls fill only that room. The price: places in one room can stand empty while another one is full.",
     "key_concepts": [
       "A pool of threads for each neighbour: when B hangs, only the threads of B are gone. The caller hands the call over and can walk away when it takes too long.",
@@ -1766,6 +3122,32 @@
     ]
   },
   "load-shedding": {
+    "start": {
+      "see": "A shop with five counters, and customers who come faster and faster.",
+      "text": [
+        "Every server has a limit. If more people come than it can serve, a line forms. It grows and grows, and soon everybody waits so long that they have left before it is their turn.",
+        "The server works as hard as it can, and nobody gets anything from it. So it is better to send some people away at once. That is **load shedding**: say no early, and the others get a good answer.",
+        "Think of a full restaurant. It is better to hear that at the door than after an hour at the table."
+      ],
+      "words": [
+        [
+          "Counter",
+          "Serves one customer at a time, like a thread in a server."
+        ],
+        [
+          "In time",
+          "The answer came while the customer was still there."
+        ],
+        [
+          "Too late",
+          "The customer had given up already."
+        ],
+        [
+          "Goodput",
+          "The answers in time, each second. Only these are of use."
+        ]
+      ]
+    },
     "gist": "Above its limit a server does not get a little slower. The line grows, and soon every answer comes after its client has given up. The server is still 100 percent busy, but useful answers, the goodput, fall to zero. Saying no to the rest, early and cheaply, keeps the goodput flat.",
     "key_concepts": [
       "Goodput: answers without errors that come soon enough to be used. Throughput can stay at its maximum while goodput is zero.",
@@ -1819,6 +3201,28 @@
     ]
   },
   "database-indexes": {
+    "start": {
+      "see": "One question, first without an index and then with it.",
+      "text": [
+        "A database table is a long list of rows, for example all customers. You look for Mara. If the list has no order, somebody has to read it from the first row to the last.",
+        "An **index** is a second, smaller list. It is sorted, and it says where each row stands. Now a few steps are enough. The price: it takes up space, and every change has to go into it too.",
+        "It works like the index at the end of a book. You look up the word, find the page number and go there."
+      ],
+      "words": [
+        [
+          "Row",
+          "One entry in the table, for example one customer."
+        ],
+        [
+          "Page",
+          "A block with several rows. The database always reads a whole one."
+        ],
+        [
+          "name = 'Mara'",
+          "The question in the picture: all rows with this name."
+        ]
+      ]
+    },
     "gist": "Without an index, a database reads the whole table to find one row. An index is sorted, so three or four pages lead to the right place. But each row that matches can cost one more page of the table. So an index is good for few rows, or when it holds everything the query needs.",
     "key_concepts": [
       "Index: a sorted copy of some columns in a B-tree. Next to each entry stands the place of its row in the table.",
@@ -1857,6 +3261,32 @@
     ]
   },
   "transaction-isolation-levels": {
+    "start": {
+      "see": "Two transactions look at the same free beds at the same time.",
+      "text": [
+        "Many people work with a database at the same time. One changes a number while another one reads it. What should the reader see: the old number or the new one?",
+        "You can choose. The **isolation level** says how much one piece of work notices of the others. A strict level protects you from more surprises. A loose one makes others wait less, but you have to watch out yourself.",
+        "Think of counting people in a room. You can close the door first, or you count while they come and go."
+      ],
+      "words": [
+        [
+          "Transaction",
+          "Several steps that belong together. Here there are A and B."
+        ],
+        [
+          "Commit",
+          "The steps are finished and count."
+        ],
+        [
+          "Read committed",
+          "You see only what is finished, and every look is a new one."
+        ],
+        [
+          "Serializable",
+          "The result is as if one had worked after the other."
+        ]
+      ]
+    },
     "gist": "When transactions run at the same time, the level decides what one sees of the others. Read committed: a new photo of the committed data for every read. Repeatable read: one photo for the whole transaction. Serializable: the result is as if they had run one after the other. The lower the level, the more you have to watch yourself.",
     "key_concepts": [
       "Dirty read: you read a change that is not committed, and it is taken back. Only read uncommitted allows it.",
@@ -1886,6 +3316,36 @@
     "mine": []
   },
   "stream-processing-kafka": {
+    "start": {
+      "see": "Every message goes to the end of a list, gets a number and stays.",
+      "text": [
+        "A lot happens in a shop: an order, a payment, a parcel. Several programs want to hear about it, for example the warehouse and the office.",
+        "**Kafka** writes every message to the end of a long list and keeps it for as long as you want. Each program reads the list at its own pace and remembers where it is. Reading takes nothing away, so another program can start at the beginning later.",
+        "Think of a diary with several readers. Each of them has a bookmark."
+      ],
+      "words": [
+        [
+          "Message",
+          "Something that happened, for example an order."
+        ],
+        [
+          "Partition",
+          "One of several lists, so that more than one program can share the work."
+        ],
+        [
+          "Key",
+          "Decides which list. Messages about the same customer stay together."
+        ],
+        [
+          "Consumer",
+          "A program that reads."
+        ],
+        [
+          "Offset",
+          "The number of the message where it goes on. Its bookmark."
+        ]
+      ]
+    },
     "gist": "A topic is split into partitions, and each one is a log that only grows at its end. Messages with the same key go to the same partition and stay in order there. Every group of consumers reads at its own pace and remembers a position per partition. Reading deletes nothing, so a group can go back and read again.",
     "key_concepts": [
       "Partition: a log with an order. Each message gets the next number, its offset, and stays where it is.",
@@ -1928,6 +3388,32 @@
     ]
   },
   "change-data-capture": {
+    "start": {
+      "see": "One new price has to reach four places.",
+      "text": [
+        "A shop keeps its prices in a database. The search, the cache and the reports have copies of them. When a price changes, all of them have to hear of it.",
+        "The app could tell each of them. But if it crashes half way, some know the new price and the others never will. **Change data capture** does it in another way. The database writes down every change anyway, in one list. Everybody else reads that list.",
+        "Think of a diary that all can read, instead of a phone call to each person."
+      ],
+      "words": [
+        [
+          "Database",
+          "Has the prices that count."
+        ],
+        [
+          "Cache",
+          "A small, fast memory with copies."
+        ],
+        [
+          "Report",
+          "Numbers for the office, worked out from the data."
+        ],
+        [
+          "Log",
+          "The list of all changes, in order."
+        ]
+      ]
+    },
     "gist": "Search, cache and reports need the same data as the database. When the application writes to all of them itself, a crash or two writers at the same time leave them different for good. Change data capture reads the log that the database writes anyway. It has one order, and everybody follows it.",
     "key_concepts": [
       "Writing twice: the application writes to the database, and then to the search. If it crashes in between, the search never hears of the change. If two writers overlap, the order can be different in the two places. Nothing reports an error.",
@@ -1959,6 +3445,36 @@
     "mine": []
   },
   "oltp-vs-olap": {
+    "start": {
+      "see": "The same 100 values, written in two different orders.",
+      "text": [
+        "The data of a shop has to answer two kinds of questions. \"Show me order 17\" needs everything about one order. \"How much did we sell in France?\" needs one or two facts about all orders.",
+        "One way to store it cannot be the best for both. Order by order is good for the first question. All countries together, then all prices together, is good for the second.",
+        "Think of a box with a card for each customer. To look up one customer it is perfect. To add up all ages you have to take out every card."
+      ],
+      "words": [
+        [
+          "Row",
+          "One order with all its values."
+        ],
+        [
+          "Column",
+          "One kind of value from all orders, for example the country."
+        ],
+        [
+          "Block",
+          "What is read from the disk in one go."
+        ],
+        [
+          "OLTP",
+          "Many small jobs, such as new orders."
+        ],
+        [
+          "OLAP",
+          "Few large questions, such as the sum of a year."
+        ]
+      ]
+    },
     "gist": "OLTP, online transaction processing, means many small jobs: open an order, add one, change one. OLAP, online analytical processing, means few large questions, like the sum of all prices for each country. The first needs whole rows, the second a few columns of all rows. So they like different files: rows for the shop, columns for the reports.",
     "key_concepts": [
       "Rows: all values of an order lie in one block. Opening an order is one block, and so is adding one.",
@@ -1997,6 +3513,36 @@
     ]
   },
   "train-vs-serve": {
+    "start": {
+      "see": "A small network learns which rides take more than 20 minutes.",
+      "text": [
+        "A program such as a chatbot has two lives. First it learns from examples: that is **training**. Then it answers questions: that is **serving**.",
+        "Both use the same network, but they need different things. Training shows it many examples at once and corrects it again and again. Serving gets one question and has to be quick.",
+        "Think of a cook. First come years of school and many burnt pans. Then there is a guest who wants to eat now."
+      ],
+      "words": [
+        [
+          "Ride",
+          "A dot in the picture: when it began, and how far it went."
+        ],
+        [
+          "Weight",
+          "One of the numbers in the network. To learn is to change them."
+        ],
+        [
+          "Batch",
+          "Examples that go through the network together. Here 64."
+        ],
+        [
+          "Neuron",
+          "One small part of the network that calculates. This one has eight."
+        ],
+        [
+          "Line",
+          "Here the network divides the short rides from the long ones."
+        ]
+      ]
+    },
     "gist": "Training sends big batches forward and back through a network and changes every weight. Serving sends a request forward once and changes nothing. Training keeps four numbers for each weight, serving one. Training waits for full batches, serving must not. And both have to see the same input, or the answers get worse without any error.",
     "key_concepts": [
       "One step of training: a batch goes forward, its errors go back, and every weight moves a little. In the picture 64 rides make one batch. After 600 batches the network gets 96% of 1,000 other rides right.",
@@ -2039,6 +3585,32 @@
     ]
   },
   "feature-stores": {
+    "start": {
+      "see": "How many orders did each customer place in the last 7 days?",
+      "text": [
+        "A computer can learn from old data to guess what comes next, for example who will order again soon. Such a program is called a **model**. It looks at a few numbers for each customer, the **features**.",
+        "They are needed twice: old ones to learn from, and new ones for a guess right now. If the old ones contain something that nobody could know at that time, the model learns nonsense. A **feature store** keeps both and keeps them apart.",
+        "Think of practising with old exams in which the answers are filled in. You feel very good, until the real exam."
+      ],
+      "words": [
+        [
+          "Order",
+          "A box in the picture."
+        ],
+        [
+          "Feature",
+          "One number about a customer that the model looks at."
+        ],
+        [
+          "Model",
+          "A program that has learned from examples."
+        ],
+        [
+          "The future",
+          "What nobody knew yet on that day."
+        ]
+      ]
+    },
     "gist": "A feature is one number that a model looks at, such as a customer's orders in the last 7 days. A feature store keeps it twice: every value with its day, to learn from, and the newest one, to answer in milliseconds. So the model learns from what was known then, and works with what is known now.",
     "key_concepts": [
       "Feature: one input of a model, here the orders of the last 7 days. It is only true for one moment. It can change over night, although nobody orders.",
@@ -2081,6 +3653,32 @@
     ]
   },
   "vector-search-ann": {
+    "start": {
+      "see": "Every point is a photo, and what looks alike lies close together.",
+      "text": [
+        "How do you search for a photo that looks like this one? There is no word to look for. So a model turns each photo into a list of numbers, and photos that look alike get similar numbers.",
+        "Now you only have to ask which ones are closest. With 5,000 photos you can compare all of them. With a billion that takes too long. So an **index** looks only in the right area, and sometimes it misses one.",
+        "Think of a large library. You go to the shelf for your subject. A good book may stand on another shelf."
+      ],
+      "words": [
+        [
+          "Vector",
+          "A list of numbers that stands for a photo or a text."
+        ],
+        [
+          "Nearest",
+          "The points with the smallest distance to yours."
+        ],
+        [
+          "Index",
+          "A kind of map that tells the search where to look."
+        ],
+        [
+          "Recall",
+          "How many of the right ones the search has found."
+        ]
+      ]
+    },
     "gist": "Texts and pictures become long lists of numbers, and what is alike gets similar numbers. So a search looks for the nearest vectors. Comparing with all of them never misses. An index compares with only a few of them, and may miss some. How many of the right ones it finds is its recall, and you choose it.",
     "key_concepts": [
       "Look at every one: a million vectors with 768 numbers are 3 GB. One core reads that in about 0.2 seconds and misses nothing. Often that is all you need.",
@@ -2123,6 +3721,36 @@
     ]
   },
   "llm-serving": {
+    "start": {
+      "see": "A model reads a question and writes the answer piece by piece.",
+      "text": [
+        "When you ask a chatbot, a **language model** writes the answer, one small piece after the other. For each piece it looks back at everything that was said so far.",
+        "To be quick, it keeps notes about every earlier piece. The notes are in the memory of the graphics card, and they grow with every word. That memory is limited. So the notes decide how many people can chat at the same time.",
+        "Think of a waiter who keeps all orders in the head. At some point the next table has to wait."
+      ],
+      "words": [
+        [
+          "Token",
+          "A word, or a piece of a word."
+        ],
+        [
+          "Layer",
+          "One stage of the model. This one has 36."
+        ],
+        [
+          "Key and value",
+          "The notes that a layer keeps about a token."
+        ],
+        [
+          "KV cache",
+          "All these notes together."
+        ],
+        [
+          "GPU",
+          "The graphics card on which the model runs."
+        ]
+      ]
+    },
     "gist": "A model writes one token at a time and looks back at all the earlier ones. To avoid reading them again, every answer keeps their keys and values: the KV cache. The weights have a fixed size. The caches grow with every token of the question and the answer, so they decide how many people fit.",
     "key_concepts": [
       "One token at a time: every new token is one pass through the whole model. With the cache only the newest token goes in. Without it, everything before it would be read again.",
@@ -2163,6 +3791,32 @@
     ]
   },
   "rag": {
+    "start": {
+      "see": "A question, a manual, and a search for the pieces that fit.",
+      "text": [
+        "A chatbot has read a lot, but not your own documents. Ask it about the manual of your coffee machine, and it may make something up.",
+        "**RAG** helps. Before the model answers, a search looks for the pieces of your documents that fit the question. The model gets these pieces and answers from them. The letters stand for retrieval-augmented generation.",
+        "Think of an exam with an open book. On the right page the answer is easy. On the wrong page you can only guess."
+      ],
+      "words": [
+        [
+          "Language model",
+          "The program that writes the answer."
+        ],
+        [
+          "Piece",
+          "A part of the document. Also called a chunk."
+        ],
+        [
+          "Score",
+          "How well a piece fits the question."
+        ],
+        [
+          "By words",
+          "The search looks for the words of the question."
+        ]
+      ]
+    },
     "gist": "A language model knows nothing about your own documents. RAG cuts them into pieces and searches the few that fit a question: by the same words, by likeness, or both. The model gets these pieces and the question. When the right piece is missing, it can only guess. So the search decides how good an answer can be.",
     "key_concepts": [
       "Cut: the documents are cut into pieces, by length or where the subject changes. In the paper that gave RAG its name, a piece had 100 words.",

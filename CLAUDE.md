@@ -9,7 +9,8 @@ Ideas from computer science that you watch, guess and break. Plain HTML, CSS and
 | | |
 |---|---|
 | `index.html`, `run/wall.js` | Front page: search, one tile per topic, each tile plays a concept |
-| `card.html`, `run/bench.js` | One concept: `card.html?id=raft-consensus`. The frame: tabs, deck, guess first, mission. No scene changes it |
+| `about.html`, `run/about.js` | What this is and why. One concept runs next to the words |
+| `card.html`, `run/bench.js` | One concept: `card.html?id=raft-consensus`. The frame: tabs, deck, guess first, mission. No scene changes it. It opens on Read: the explanation from zero, next to a picture that goes quietly through its first steps. "Now watch it" begins Follow |
 | `run/scenes.js` | Which concepts run, in which order, and the question that leads into each |
 | `run/scenes/<id>.js` | One file for each concept: its state, steps, controls, mission and picture |
 | `run/sims/*.js` | Simulations without a picture, for concepts that need a real one |
@@ -92,7 +93,7 @@ Off until somebody presses the button. Short notes at real events: `ring('step',
 
 ## The texts of a card
 
-`data/summaries.json`: `gist` at most 60 words; `gotchas` 2 to 4, at most 45 words each; `interview_angle` at most 50 words; `common_questions` with `answers` in the same order, at most 70 words each; `key_concepts` (shown where a concept has no picture); `mine` links to the author's own articles and labs, only when they are about this: `{ label, url, kind: 'article' | 'lab' }`. Text and picture use the same words and the same numbers.
+Nobody has to know the subject. `data/summaries.json`: `start` is for somebody who has never heard of it: `see`, one sentence under which the first steps of the picture run while somebody reads (true for all of them, at most 130 characters); `text`, two or three short paragraphs of 60 to 135 words together: the problem, the name of the idea, an example from everyday life; `words`, 3 to 5 words that stand in the picture, each with its meaning. `gist` at most 60 words; `gotchas` 2 to 4, at most 45 words each; `interview_angle` at most 50 words; `common_questions` with `answers` in the same order, at most 70 words each; `key_concepts` ("How it works" in Read); `mine` links to the author's own articles and labs, only when they are about this: `{ label, url, kind: 'article' | 'lab' }`. Text and picture use the same words and the same numbers.
 
 ## Everybody
 
